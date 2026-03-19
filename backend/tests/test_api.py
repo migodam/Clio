@@ -28,7 +28,9 @@ def test_status_local_mode(client):
 
 def test_memory_pinned_returns_list(client):
     """GET /memory/pinned returns items list."""
-    resp = client.get("/memory/pinned")
+    with patch("api.memory.get_pinned_all", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = []
+        resp = client.get("/memory/pinned")
     assert resp.status_code == 200
     assert "items" in resp.json()
 
@@ -40,24 +42,48 @@ def test_files_recent_returns_list(client):
     assert "files" in resp.json()
 
 
-def test_pin_file_stub(client):
-    """POST /pin_file returns mock id."""
-    resp = client.post("/pin_file", json={"file_path": "C:/test.pdf"})
+def test_pin_file_stub(client, tmp_path):
+    """POST /pin_file returns id and display_name."""
+    f = tmp_path / "test.txt"
+    f.write_text("hello world test content")
+
+    with patch("api.memory.embedding_client.embed", new_callable=AsyncMock) as mock_embed, \
+         patch("api.memory.insert_file_chunk", new_callable=AsyncMock) as mock_insert, \
+         patch("api.memory.upsert_file", new_callable=AsyncMock) as mock_upsert, \
+         patch("api.memory.add_pinned", new_callable=AsyncMock) as mock_add:
+        mock_embed.return_value = [[0.1] * 1024]
+        mock_insert.return_value = "chunk-id"
+        mock_upsert.return_value = "file-id"
+        mock_add.return_value = "pinned-id"
+        resp = client.post("/pin_file", json={"file_path": str(f)})
+
     assert resp.status_code == 200
     data = resp.json()
     assert "id" in data
 
 
 def test_pin_text_stub(client):
-    """POST /pin_text returns mock id."""
-    resp = client.post("/pin_text", json={"text": "remember this", "label": "note"})
+    """POST /pin_text returns id."""
+    with patch("api.memory.embedding_client.embed", new_callable=AsyncMock) as mock_embed, \
+         patch("api.memory.insert_file_chunk", new_callable=AsyncMock) as mock_insert, \
+         patch("api.memory.add_pinned", new_callable=AsyncMock) as mock_add:
+        mock_embed.return_value = [[0.1] * 1024]
+        mock_insert.return_value = "chunk-id"
+        mock_add.return_value = "pinned-id"
+        resp = client.post("/pin_text", json={"text": "remember this", "label": "note"})
+
     assert resp.status_code == 200
     assert "id" in resp.json()
 
 
 def test_delete_memory_stub(client):
     """DELETE /memory/{id} returns success."""
-    resp = client.delete("/memory/some-id")
+    with patch("api.memory.get_pinned_all", new_callable=AsyncMock) as mock_get, \
+         patch("api.memory.remove_pinned", new_callable=AsyncMock) as mock_remove:
+        mock_get.return_value = []
+        mock_remove.return_value = True
+        resp = client.delete("/memory/some-id")
+
     assert resp.status_code == 200
     assert resp.json()["success"] is True
 
