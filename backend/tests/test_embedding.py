@@ -27,7 +27,7 @@ async def test_embed_single_text():
 @pytest.mark.asyncio
 async def test_embed_batches_large_input():
     """embed() splits inputs > EMBED_BATCH_SIZE into separate batches."""
-    from models.embedding import EmbeddingClient, EMBED_BATCH_SIZE
+    from models.embedding import EmbeddingClient, OLLAMA_EMBED_BATCH_SIZE as EMBED_BATCH_SIZE
     from config import Settings
     client = EmbeddingClient(Settings())
 

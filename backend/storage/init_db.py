@@ -71,43 +71,45 @@ def _init_lancedb(cfg: Settings) -> None:
 def _init_sqlite(cfg: Settings) -> None:
     """Create files, events, pinned_memory tables if they don't exist."""
     conn = sqlite3.connect(cfg.SQLITE_PATH)
-    conn.execute("PRAGMA journal_mode=WAL")   # better concurrent write performance
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS files (
-            id           TEXT PRIMARY KEY,
-            file_path    TEXT UNIQUE NOT NULL,
-            file_name    TEXT,
-            file_type    TEXT,
-            file_size    INTEGER,
-            created_at   REAL,
-            modified_at  REAL,
-            last_accessed REAL,
-            is_pinned    INTEGER DEFAULT 0,
-            summary      TEXT
-        );
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")   # better concurrent write performance
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS files (
+                id           TEXT PRIMARY KEY,
+                file_path    TEXT UNIQUE NOT NULL,
+                file_name    TEXT,
+                file_type    TEXT,
+                file_size    INTEGER,
+                created_at   REAL,
+                modified_at  REAL,
+                last_accessed REAL,
+                is_pinned    INTEGER DEFAULT 0,
+                summary      TEXT
+            );
 
-        CREATE TABLE IF NOT EXISTS events (
-            id           TEXT PRIMARY KEY,
-            event_type   TEXT,
-            app_name     TEXT,
-            window_title TEXT,
-            timestamp    REAL,
-            date_str     TEXT,
-            raw_content  TEXT,
-            lance_id     TEXT
-        );
+            CREATE TABLE IF NOT EXISTS events (
+                id           TEXT PRIMARY KEY,
+                event_type   TEXT,
+                app_name     TEXT,
+                window_title TEXT,
+                timestamp    REAL,
+                date_str     TEXT,
+                raw_content  TEXT,
+                lance_id     TEXT
+            );
 
-        CREATE TABLE IF NOT EXISTS pinned_memory (
-            id           TEXT PRIMARY KEY,
-            source_type  TEXT,
-            source_path  TEXT,
-            display_name TEXT,
-            created_at   REAL,
-            lance_ids    TEXT     -- JSON array of LanceDB record IDs
-        );
-    """)
-    conn.commit()
-    conn.close()
+            CREATE TABLE IF NOT EXISTS pinned_memory (
+                id           TEXT PRIMARY KEY,
+                source_type  TEXT,
+                source_path  TEXT,
+                display_name TEXT,
+                created_at   REAL,
+                lance_ids    TEXT     -- JSON array of LanceDB record IDs
+            );
+        """)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":

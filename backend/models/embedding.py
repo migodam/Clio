@@ -13,7 +13,7 @@ from typing import Union
 import httpx
 from config import Settings, settings as _default_settings
 
-EMBED_BATCH_SIZE = 32   # process at most this many texts per HTTP call loop
+OLLAMA_EMBED_BATCH_SIZE = 32   # process at most this many texts per HTTP call loop
 EMBED_DIM = 1024        # BGE-M3 output dimension — must match LanceDB schema
 
 
@@ -34,8 +34,8 @@ class EmbeddingClient:
             List of float vectors, one per input string. Each vector has EMBED_DIM dimensions.
         """
         results: list[list[float]] = []
-        for i in range(0, len(texts), EMBED_BATCH_SIZE):
-            batch = texts[i : i + EMBED_BATCH_SIZE]
+        for i in range(0, len(texts), OLLAMA_EMBED_BATCH_SIZE):
+            batch = texts[i : i + OLLAMA_EMBED_BATCH_SIZE]
             batch_results = await self._embed_batch(batch)
             results.extend(batch_results)
         return results
