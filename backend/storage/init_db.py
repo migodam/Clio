@@ -32,7 +32,7 @@ def init_db(cfg: Settings = None) -> None:
 def _init_lancedb(cfg: Settings) -> None:
     """Create lance_events and lance_files tables if they don't exist."""
     db = lancedb.connect(cfg.LANCEDB_PATH)
-    existing = set(db.table_names())
+    existing = set(db.list_tables().tables)
 
     # Schema for timeline event records
     events_schema = pa.schema([

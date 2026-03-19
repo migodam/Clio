@@ -63,8 +63,8 @@ def test_lancedb_tables_created(tmp_db_paths, monkeypatch):
     _init_lancedb(s)
 
     db = lancedb.connect(tmp_db_paths["LANCEDB_PATH"])
-    assert "lance_events" in db.table_names()
-    assert "lance_files" in db.table_names()
+    assert "lance_events" in db.list_tables().tables
+    assert "lance_files" in db.list_tables().tables
 
 
 def test_lancedb_idempotent(tmp_db_paths, monkeypatch):
