@@ -5,11 +5,14 @@ All operations are async def but lancedb calls are synchronous — called direct
 Use settings singleton for DB path; callers must monkeypatch storage.lance_store.settings
 in tests to redirect to a tmp_path database.
 """
+import logging
 from typing import Optional
 
 import lancedb
 
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 
 async def insert_event(event_data: dict) -> str:
@@ -24,10 +27,14 @@ async def insert_event(event_data: dict) -> str:
     Returns:
         The id of the inserted record.
     """
-    db = lancedb.connect(settings.LANCEDB_PATH)
-    tbl = db.open_table("lance_events")
-    tbl.add([event_data])
-    return event_data["id"]
+    try:
+        db = lancedb.connect(settings.LANCEDB_PATH)
+        tbl = db.open_table("lance_events")
+        tbl.add([event_data])
+        return event_data["id"]
+    except Exception as exc:
+        logger.error(f"lance_store.insert_event failed: {exc}", exc_info=True)
+        raise
 
 
 async def search_events(
@@ -46,20 +53,24 @@ async def search_events(
     Returns:
         List of matching event dicts with '_distance' renamed to 'score'.
     """
-    db = lancedb.connect(settings.LANCEDB_PATH)
-    tbl = db.open_table("lance_events")
+    try:
+        db = lancedb.connect(settings.LANCEDB_PATH)
+        tbl = db.open_table("lance_events")
 
-    query = tbl.search(query_vector)
-    if time_range is not None:
-        start, end = time_range
-        query = query.where(f"timestamp >= {start} AND timestamp <= {end}")
-    query = query.limit(top_k)
+        query = tbl.search(query_vector)
+        if time_range is not None:
+            start, end = time_range
+            query = query.where(f"timestamp >= {start} AND timestamp <= {end}")
+        query = query.limit(top_k)
 
-    results = query.to_list()
-    for row in results:
-        if "_distance" in row:
-            row["score"] = row.pop("_distance")
-    return results
+        results = query.to_list()
+        for row in results:
+            if "_distance" in row:
+                row["score"] = row.pop("_distance")
+        return results
+    except Exception as exc:
+        logger.error(f"lance_store.search_events failed: {exc}", exc_info=True)
+        raise
 
 
 async def insert_file_chunk(chunk_data: dict) -> str:
@@ -74,10 +85,14 @@ async def insert_file_chunk(chunk_data: dict) -> str:
     Returns:
         The id of the inserted record.
     """
-    db = lancedb.connect(settings.LANCEDB_PATH)
-    tbl = db.open_table("lance_files")
-    tbl.add([chunk_data])
-    return chunk_data["id"]
+    try:
+        db = lancedb.connect(settings.LANCEDB_PATH)
+        tbl = db.open_table("lance_files")
+        tbl.add([chunk_data])
+        return chunk_data["id"]
+    except Exception as exc:
+        logger.error(f"lance_store.insert_file_chunk failed: {exc}", exc_info=True)
+        raise
 
 
 async def search_files(
@@ -95,14 +110,18 @@ async def search_files(
         List of matching chunk dicts with '_distance' renamed to 'score'.
         Pinned items have pinned_priority=1.5 (caller applies boost during reranking).
     """
-    db = lancedb.connect(settings.LANCEDB_PATH)
-    tbl = db.open_table("lance_files")
+    try:
+        db = lancedb.connect(settings.LANCEDB_PATH)
+        tbl = db.open_table("lance_files")
 
-    results = tbl.search(query_vector).limit(top_k).to_list()
-    for row in results:
-        if "_distance" in row:
-            row["score"] = row.pop("_distance")
-    return results
+        results = tbl.search(query_vector).limit(top_k).to_list()
+        for row in results:
+            if "_distance" in row:
+                row["score"] = row.pop("_distance")
+        return results
+    except Exception as exc:
+        logger.error(f"lance_store.search_files failed: {exc}", exc_info=True)
+        raise
 
 
 async def delete_by_id(table: str, record_id: str) -> bool:
@@ -116,7 +135,13 @@ async def delete_by_id(table: str, record_id: str) -> bool:
     Returns:
         True after delete (LanceDB does not report row count).
     """
-    db = lancedb.connect(settings.LANCEDB_PATH)
-    tbl = db.open_table(table)
-    tbl.delete(f"id = '{record_id}'")
-    return True
+    try:
+        db = lancedb.connect(settings.LANCEDB_PATH)
+        tbl = db.open_table(table)
+        # Escape single quotes in record_id to prevent SQL injection
+        safe_id = record_id.replace("'", "''")
+        tbl.delete(f"id = '{safe_id}'")
+        return True
+    except Exception as exc:
+        logger.error(f"lance_store.delete_by_id failed: {exc}", exc_info=True)
+        raise
