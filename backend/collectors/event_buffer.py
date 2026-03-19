@@ -1,0 +1,121 @@
+"""
+EventBuffer — in-memory event queue with deduplication and batch flushing.
+
+Collectors call add() synchronously. A background asyncio task flushes the
+queue every EMBED_BATCH_INTERVAL seconds (or when size hits EMBED_BATCH_SIZE).
+
+On flush (Phase 0: log only):
+  Phase 1 TODO: call embedding_client.embed() + write to LanceDB + SQLite.
+"""
+import asyncio
+import logging
+import time
+
+from config import Settings, settings as _default_settings
+
+logger = logging.getLogger(__name__)
+
+DEDUP_WINDOW_SECONDS = 60.0
+
+
+class EventBuffer:
+    def __init__(self, cfg: Settings = None):
+        self._cfg = cfg or _default_settings
+        self._queue: list[dict] = []
+        # content string → last_seen Unix timestamp
+        self._dedup_cache: dict[str, float] = {}
+        self._lock = asyncio.Lock()
+        self._task: asyncio.Task | None = None
+
+    # ── Public API ────────────────────────────────────────────────────────────
+
+    def add(self, event: dict) -> None:
+        """
+        Add an event to the buffer.
+
+        Synchronous — safe to call from any context (collectors, API routes).
+        Silently drops duplicates within DEDUP_WINDOW_SECONDS.
+
+        Args:
+            event: Dict with at least {"content": str}. Other keys vary by source.
+        """
+        content = event.get("content", "")
+        now = time.time()
+
+        last_seen = self._dedup_cache.get(content)
+        if last_seen is not None and (now - last_seen) < DEDUP_WINDOW_SECONDS:
+            return
+
+        self._dedup_cache[content] = now
+        self._queue.append(event)
+
+        # Prune stale dedup cache entries to prevent unbounded growth
+        cutoff = now - DEDUP_WINDOW_SECONDS * 2
+        self._dedup_cache = {k: v for k, v in self._dedup_cache.items() if v > cutoff}
+
+        # Size-based early flush — don't wait for the timer if queue is full
+        if len(self._queue) >= self._cfg.EMBED_BATCH_SIZE and self._task is not None:
+            asyncio.ensure_future(self.flush())
+
+    async def flush(self) -> None:
+        """
+        Flush all queued events.
+
+        Thread-safe via asyncio.Lock. Called by the background task or manually.
+        Phase 0: logs events only.
+        Phase 1 TODO: embed and persist to LanceDB + SQLite.
+        """
+        async with self._lock:
+            if not self._queue:
+                return
+            batch = self._queue.copy()
+            self._queue.clear()
+
+        logger.info(f"EventBuffer: flushing {len(batch)} events")
+        for event in batch:
+            logger.debug(
+                f"  [{event.get('source', '?')}] {event.get('content', '')[:80]}"
+            )
+        # TODO Phase 1:
+        # texts = [e["content"] for e in batch]
+        # vectors = await embedding_client.embed(texts)
+        # for event, vector in zip(batch, vectors):
+        #     await insert_event({**event, "vector": vector})
+        #     await log_event(event)
+
+    def start(self) -> None:
+        """
+        Start the background flush loop. Call from FastAPI startup lifespan.
+        Must be called inside a running asyncio event loop.
+        """
+        self._task = asyncio.create_task(self._flush_loop())
+        logger.info(
+            f"EventBuffer started — interval={self._cfg.EMBED_BATCH_INTERVAL}s, "
+            f"batch_size={self._cfg.EMBED_BATCH_SIZE}"
+        )
+
+    def stop(self) -> None:
+        """Cancel the background task. Call from FastAPI shutdown lifespan."""
+        if self._task:
+            self._task.cancel()
+            logger.info("EventBuffer stopped")
+
+    @property
+    def size(self) -> int:
+        return len(self._queue)
+
+    # ── Internal ──────────────────────────────────────────────────────────────
+
+    async def _flush_loop(self) -> None:
+        while True:
+            try:
+                await asyncio.sleep(self._cfg.EMBED_BATCH_INTERVAL)
+                await self.flush()
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.error(f"EventBuffer flush error: {exc}", exc_info=True)
+
+
+# Module-level singleton — use this in collectors and API routes
+event_buffer = EventBuffer()
