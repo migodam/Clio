@@ -6,13 +6,15 @@ Phase 1 TODO: query SQLite files table.
 """
 from fastapi import APIRouter
 
+from storage import sqlite_store
+
 router = APIRouter()
 
 
 @router.get("/files/recent")
 async def get_recent_files(limit: int = 20):
-    # TODO Phase 1: SELECT * FROM files ORDER BY last_accessed DESC LIMIT ?
-    return {"files": []}
+    result = await sqlite_store.get_recent_files(limit)
+    return {"files": result}
 
 
 @router.get("/events/today")

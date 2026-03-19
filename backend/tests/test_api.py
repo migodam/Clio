@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def client():
+def client(isolate_settings):
     """TestClient with mocked DB and Ollama."""
     with patch("storage.init_db.init_db"), \
          patch("collectors.event_buffer.event_buffer.start"):
@@ -37,7 +37,9 @@ def test_memory_pinned_returns_list(client):
 
 def test_files_recent_returns_list(client):
     """GET /files/recent returns files list."""
-    resp = client.get("/files/recent")
+    with patch("api.files.sqlite_store.get_recent_files", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = []
+        resp = client.get("/files/recent")
     assert resp.status_code == 200
     assert "files" in resp.json()
 
