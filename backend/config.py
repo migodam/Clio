@@ -13,10 +13,12 @@ class Settings(BaseSettings):
     # API mode (OpenAI-compatible)
     API_BASE_URL: str = ""
     API_KEY: str = ""
+    API_EMBED_MODEL: str = ""  # blank = use local BGE-M3 (recommended)
 
     # Storage
     LANCEDB_PATH: str = "./data/lancedb"
     SQLITE_PATH: str = "./data/desktop_pet.db"
+    DATA_DIR: str = "./data"
 
     # Collectors
     WATCH_DIRS: str = ""
