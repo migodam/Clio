@@ -8,7 +8,6 @@ Modes:
 Both modes expose identical async interface. The rest of the codebase must
 never check LLM_MODE — only use this client.
 """
-import inspect
 import json
 from typing import AsyncGenerator, Union
 import httpx
@@ -76,16 +75,9 @@ class LLMClient:
 
     async def _local_stream(self, payload) -> AsyncGenerator[str, None]:
         async with httpx.AsyncClient(timeout=120.0) as client:
-            # client.stream() may be a coroutine (in test mocks) or a context
-            # manager (real httpx). Normalise by awaiting if needed.
-            stream_result = client.stream(
+            async with client.stream(
                 "POST", f"{self._cfg.OLLAMA_BASE_URL}/api/chat", json=payload
-            )
-            if inspect.isawaitable(stream_result):
-                stream_cm = await stream_result
-            else:
-                stream_cm = stream_result
-            async with stream_cm as resp:
+            ) as resp:
                 async for line in resp.aiter_lines():
                     if not line:
                         continue

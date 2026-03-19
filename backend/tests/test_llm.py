@@ -61,11 +61,16 @@ async def test_local_chat_streaming(local_settings):
     mock_stream_response = MagicMock()
     mock_stream_response.aiter_lines = fake_aiter_lines
 
+    mock_stream_cm = MagicMock()
+    mock_stream_cm.__aenter__ = AsyncMock(return_value=mock_stream_response)
+    mock_stream_cm.__aexit__ = AsyncMock(return_value=False)
+
+    mock_inner_client = MagicMock()
+    mock_inner_client.stream = MagicMock(return_value=mock_stream_cm)
+
     with patch("httpx.AsyncClient") as mock_http:
-        mock_http.return_value.__aenter__.return_value.stream.return_value.__aenter__ = AsyncMock(
-            return_value=mock_stream_response
-        )
-        mock_http.return_value.__aenter__.return_value.stream.return_value.__aexit__ = AsyncMock(return_value=False)
+        mock_http.return_value.__aenter__ = AsyncMock(return_value=mock_inner_client)
+        mock_http.return_value.__aexit__ = AsyncMock(return_value=False)
 
         gen = await client.chat([{"role": "user", "content": "Hi"}], stream=True)
         chunks = [c async for c in gen]
