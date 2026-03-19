@@ -1,0 +1,76 @@
+# backend/tests/test_api.py
+import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def client():
+    """TestClient with mocked DB and Ollama."""
+    with patch("storage.init_db.init_db"), \
+         patch("collectors.event_buffer.event_buffer.start"):
+        from main import app
+        return TestClient(app)
+
+
+def test_status_local_mode(client):
+    """GET /status returns real structure (Ollama may be down in CI)."""
+    with patch("api.status._check_ollama", new_callable=AsyncMock) as mock_ollama:
+        mock_ollama.return_value = {"ok": False, "error": "connection refused"}
+        resp = client.get("/status")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "mode" in data
+    assert "llm" in data
+    assert "lancedb" in data
+    assert "sqlite" in data
+
+
+def test_memory_pinned_returns_list(client):
+    """GET /memory/pinned returns items list."""
+    resp = client.get("/memory/pinned")
+    assert resp.status_code == 200
+    assert "items" in resp.json()
+
+
+def test_files_recent_returns_list(client):
+    """GET /files/recent returns files list."""
+    resp = client.get("/files/recent")
+    assert resp.status_code == 200
+    assert "files" in resp.json()
+
+
+def test_pin_file_stub(client):
+    """POST /pin_file returns mock id."""
+    resp = client.post("/pin_file", json={"file_path": "C:/test.pdf"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "id" in data
+
+
+def test_pin_text_stub(client):
+    """POST /pin_text returns mock id."""
+    resp = client.post("/pin_text", json={"text": "remember this", "label": "note"})
+    assert resp.status_code == 200
+    assert "id" in resp.json()
+
+
+def test_delete_memory_stub(client):
+    """DELETE /memory/{id} returns success."""
+    resp = client.delete("/memory/some-id")
+    assert resp.status_code == 200
+    assert resp.json()["success"] is True
+
+
+def test_chat_no_stream(client):
+    """POST /chat with stream=false calls LLM and returns answer string."""
+    async def fake_answer(query, chunks, stream):
+        return "Hello from Clio!"
+
+    with patch("api.chat.answer", side_effect=fake_answer):
+        resp = client.post("/chat", json={"query": "Hi", "stream": False})
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["answer"] == "Hello from Clio!"
+    assert "sources" in data
