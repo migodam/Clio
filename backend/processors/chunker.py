@@ -8,31 +8,52 @@ Splits long documents into overlapping chunks sized for BGE-M3.
 def chunk_text(
     text: str,
     chunk_size: int = 512,
-    overlap: int = 64,
+    overlap: int = 50,
 ) -> list[str]:
     """
-    Split text into overlapping chunks for embedding.
+    Split text into overlapping chunks with word-boundary awareness.
+
+    Splits text by character count with overlap. At chunk boundaries,
+    backtracks to the last space character to avoid splitting mid-word.
+    If no space is found within the chunk, uses the hard character boundary.
 
     Args:
         text: Input text to chunk.
-        chunk_size: Max characters per chunk (not tokens — rough approximation).
-        overlap: Characters of overlap between consecutive chunks.
+        chunk_size: Max characters per chunk (default 512).
+        overlap: Characters of overlap between consecutive chunks (default 50).
 
     Returns:
-        List of text chunks. Empty list if text is empty.
-
-    TODO Phase 2:
-        Implement sliding window over sentences rather than raw character splits.
-        Current stub splits on characters only.
+        List of text chunks. Always returns at least 1 item:
+        - Empty string "" returns [""]
+        - Non-empty text returns at least [text] (possibly as 1 element)
     """
+    # Always return at least one element
     if not text:
-        return []
+        return [""]
 
     chunks = []
     start = 0
+
     while start < len(text):
+        # Calculate candidate end position
         end = min(start + chunk_size, len(text))
+
+        # If we're at the end of text, take everything
+        if end == len(text):
+            chunks.append(text[start:end])
+            break
+
+        # Try to backtrack to last space within the chunk
+        last_space = text.rfind(" ", start, end)
+
+        if last_space != -1 and last_space > start:
+            # Found a space; break there
+            end = last_space
+        # else: no space found, keep hard boundary at `end`
+
         chunks.append(text[start:end])
+
+        # Move start forward by (chunk_size - overlap) for next iteration
         start += chunk_size - overlap
 
     return chunks
