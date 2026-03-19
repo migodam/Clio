@@ -34,6 +34,15 @@ def chunk_text(
     chunks = []
     start = 0
 
+    # Guard against infinite loop if chunk_size <= overlap
+    if chunk_size <= overlap:
+        # Fall back to non-overlapping chunks
+        while start < len(text):
+            end = min(start + chunk_size, len(text))
+            chunks.append(text[start:end])
+            start = end
+        return chunks
+
     while start < len(text):
         # Calculate candidate end position
         end = min(start + chunk_size, len(text))
@@ -47,13 +56,19 @@ def chunk_text(
         last_space = text.rfind(" ", start, end)
 
         if last_space != -1 and last_space > start:
-            # Found a space; break there
-            end = last_space
+            # Found a space; break after it (include the space)
+            # This ensures the space isn't lost between chunks
+            end = last_space + 1
         # else: no space found, keep hard boundary at `end`
 
         chunks.append(text[start:end])
 
         # Move start forward by (chunk_size - overlap) for next iteration
-        start += chunk_size - overlap
+        next_start = start + chunk_size - overlap
+
+        # Guard against infinite loop: ensure we always advance
+        if next_start <= start:
+            next_start = start + 1
+        start = next_start
 
     return chunks
