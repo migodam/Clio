@@ -1,1 +1,32 @@
-.worktrees/
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+
+# Environment
+.env
+
+# Data — never commit DB or vector index files
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Node / Tauri
+node_modules/
+frontend/dist/
+frontend/src-tauri/target/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
