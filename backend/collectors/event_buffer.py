@@ -4,14 +4,18 @@ EventBuffer — in-memory event queue with deduplication and batch flushing.
 Collectors call add() synchronously. A background asyncio task flushes the
 queue every EMBED_BATCH_INTERVAL seconds (or when size hits EMBED_BATCH_SIZE).
 
-On flush (Phase 0: log only):
-  Phase 1 TODO: call embedding_client.embed() + write to LanceDB + SQLite.
+On flush: calls embedding_client.embed() + writes to LanceDB + SQLite.
 """
 import asyncio
 import logging
 import time
+from datetime import datetime
+from uuid import uuid4
 
 from config import Settings, settings as _default_settings
+from models.embedding import embedding_client
+from storage.lance_store import insert_event
+from storage.sqlite_store import log_event
 
 logger = logging.getLogger(__name__)
 
@@ -76,12 +80,37 @@ class EventBuffer:
             logger.debug(
                 f"  [{event.get('source', '?')}] {event.get('content', '')[:80]}"
             )
-        # TODO Phase 1:
-        # texts = [e["content"] for e in batch]
-        # vectors = await embedding_client.embed(texts)
-        # for event, vector in zip(batch, vectors):
-        #     await insert_event({**event, "vector": vector})
-        #     await log_event(event)
+        texts = [e["content"] for e in batch]
+        try:
+            vectors = await embedding_client.embed(texts)
+            for event, vector in zip(batch, vectors):
+                event_id = str(uuid4())
+                ts = event.get("timestamp", time.time())
+                lance_data = {
+                    "id": event_id,
+                    "vector": vector,
+                    "content": event.get("content", ""),
+                    "source": event.get("source", "manual"),
+                    "app_name": event.get("app_name", ""),
+                    "timestamp": ts,
+                    "date_str": datetime.fromtimestamp(ts).strftime("%Y-%m-%d"),
+                }
+                sqlite_data = {
+                    "id": event_id,
+                    "event_type": event.get("source", "manual"),
+                    "app_name": event.get("app_name", ""),
+                    "window_title": event.get("window_title", ""),
+                    "timestamp": ts,
+                    "date_str": datetime.fromtimestamp(ts).strftime("%Y-%m-%d"),
+                    "raw_content": event.get("content", ""),
+                    "lance_id": event_id,
+                }
+                await insert_event(lance_data)
+                await log_event(sqlite_data)
+            logger.info(f"EventBuffer: persisted {len(batch)} events")
+        except Exception as exc:
+            logger.error(f"EventBuffer flush error: {exc}", exc_info=True)
+            # Don't re-queue — drop batch to avoid infinite retry loop
 
     def start(self) -> None:
         """

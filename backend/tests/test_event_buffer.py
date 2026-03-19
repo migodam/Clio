@@ -50,14 +50,17 @@ async def test_flush_clears_queue(buffer):
     buffer.add({"content": "event 1", "source": "manual"})
     buffer.add({"content": "event 2", "source": "manual"})
     assert buffer.size == 2
-    await buffer.flush()
+    with patch("collectors.event_buffer.embedding_client.embed", new=AsyncMock(return_value=[[0.0] * 1024, [0.0] * 1024])), \
+         patch("collectors.event_buffer.insert_event", new=AsyncMock(return_value="id")), \
+         patch("collectors.event_buffer.log_event", new=AsyncMock(return_value="id")):
+        await buffer.flush()
     assert buffer.size == 0
 
 
 @pytest.mark.asyncio
 async def test_flush_empty_queue_no_error(buffer):
     """flush() on empty queue does not raise."""
-    await buffer.flush()  # must not raise
+    await buffer.flush()  # must not raise — no mocks needed, returns early
     assert buffer.size == 0
 
 
@@ -84,11 +87,14 @@ async def test_size_based_early_flush(monkeypatch):
     # Simulate a started background task (sets self._task to non-None)
     buf._task = asyncio.create_task(asyncio.sleep(9999))
 
-    buf.add({"content": "event one", "source": "manual"})
-    assert len(flushed) == 0   # not flushed yet (size < EMBED_BATCH_SIZE)
+    with patch("collectors.event_buffer.embedding_client.embed", new=AsyncMock(return_value=[[0.0] * 1024, [0.0] * 1024])), \
+         patch("collectors.event_buffer.insert_event", new=AsyncMock(return_value="id")), \
+         patch("collectors.event_buffer.log_event", new=AsyncMock(return_value="id")):
+        buf.add({"content": "event one", "source": "manual"})
+        assert len(flushed) == 0   # not flushed yet (size < EMBED_BATCH_SIZE)
 
-    buf.add({"content": "event two", "source": "manual"})
-    await asyncio.sleep(0)     # let event loop run the ensured future
-    assert len(flushed) == 1   # flush triggered at batch size
+        buf.add({"content": "event two", "source": "manual"})
+        await asyncio.sleep(0)     # let event loop run the ensured future
+        assert len(flushed) == 1   # flush triggered at batch size
 
     buf._task.cancel()
