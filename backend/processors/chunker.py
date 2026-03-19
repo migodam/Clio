@@ -63,8 +63,9 @@ def chunk_text(
 
         chunks.append(text[start:end])
 
-        # Move start forward by (chunk_size - overlap) for next iteration
-        next_start = start + chunk_size - overlap
+        # Move start forward: next chunk starts overlap chars before current end
+        # This guarantees overlap between consecutive chunks
+        next_start = end - overlap
 
         # Guard against infinite loop: ensure we always advance
         if next_start <= start:

@@ -74,17 +74,17 @@ class TestChunkText:
             current_chunk = result[i]
             next_chunk = result[i + 1]
 
-            # The end of current chunk should appear near the start of next chunk
-            # Find how much overlap there is
-            overlap_found = False
-            for j in range(1, min(overlap + 20, len(current_chunk) + 1)):
-                suffix = current_chunk[-j:]
-                if next_chunk.startswith(suffix):
-                    overlap_found = True
-                    break
-
-            assert overlap_found, \
-                f"No overlap between chunk {i} and {i+1}\nChunk {i}: {current_chunk[-20:]}\nChunk {i+1}: {next_chunk[:20]}"
+            # Only verify strict overlap when chunk is at full size (word boundaries don't affect it)
+            if len(current_chunk) >= overlap:
+                # Last `overlap` chars of current chunk should be at start of next chunk
+                expected_overlap = current_chunk[-overlap:]
+                actual_overlap = next_chunk[:overlap]
+                assert expected_overlap == actual_overlap, \
+                    f"Incorrect overlap between chunk {i} and {i+1}\n" \
+                    f"Expected first {overlap} chars of next chunk to be: {expected_overlap!r}\n" \
+                    f"Got: {actual_overlap!r}\n" \
+                    f"Chunk {i} (len={len(current_chunk)}): {current_chunk!r}\n" \
+                    f"Chunk {i+1} (len={len(next_chunk)}): {next_chunk!r}"
 
     def test_default_overlap_is_50(self):
         """Default overlap should be 50 (not 64)."""
@@ -156,9 +156,9 @@ class TestChunkText:
         # Should produce multiple chunks
         assert len(result) > 1
 
-        # All chunks should be reasonable size
+        # All chunks should be within size limit
         for chunk in result:
-            assert len(chunk) <= 512 + 10  # Allow small overage from word boundary backtrack
+            assert len(chunk) <= 512
 
     def test_chunk_with_special_characters(self):
         """Should handle special characters and punctuation."""
