@@ -4,13 +4,26 @@ GET /status — real health check, not mock.
 Checks: Ollama reachability + model presence (local mode),
         API key + base_url set (api mode),
         LanceDB path exists, SQLite path exists.
+
+POST /settings — write non-null fields to .env, return restart_required flag.
 """
 from pathlib import Path
+import re
 import httpx
 from fastapi import APIRouter
+from pydantic import BaseModel
 from config import settings
 
 router = APIRouter()
+
+
+class SettingsUpdate(BaseModel):
+    LLM_MODE: str | None = None
+    OLLAMA_BASE_URL: str | None = None
+    LLM_MODEL: str | None = None
+    API_BASE_URL: str | None = None
+    API_KEY: str | None = None
+    WATCH_DIRS: str | None = None
 
 
 @router.get("/status")
@@ -57,3 +70,38 @@ def _check_api_mode() -> dict:
         "base_url": settings.API_BASE_URL or "(not set)",
         "model": settings.LLM_MODEL,
     }
+
+
+@router.post("/settings")
+async def update_settings(update: SettingsUpdate):
+    """
+    Write non-null fields to .env file and return whether restart is required.
+    restart_required=True if LLM_MODE changed.
+    """
+    env_path = Path(".env")
+    # Read existing .env or start fresh
+    if env_path.exists():
+        content = env_path.read_text(encoding="utf-8")
+    else:
+        content = ""
+
+    restart_required = False
+    changes = update.model_dump(exclude_none=True)
+
+    if not changes:
+        return {"success": True, "restart_required": False}
+
+    if "LLM_MODE" in changes:
+        restart_required = True
+
+    # Update or append each key
+    for key, value in changes.items():
+        pattern = re.compile(rf"^{key}=.*$", re.MULTILINE)
+        line = f"{key}={value}"
+        if pattern.search(content):
+            content = pattern.sub(line, content)
+        else:
+            content = content.rstrip("\n") + f"\n{line}\n"
+
+    env_path.write_text(content, encoding="utf-8")
+    return {"success": True, "restart_required": restart_required}
