@@ -2,6 +2,8 @@
 
 A locally-running Windows desktop pet that uses dual-track RAG (Retrieval-Augmented Generation) to remember your behavior and answer questions about it. Fully offline — no cloud dependencies.
 
+> 📖 **中文使用手册：** [USAGE_CN.md](USAGE_CN.md) — 详细安装、配置、使用说明（含宠物贴图教程）
+
 ---
 
 ## Table of Contents
