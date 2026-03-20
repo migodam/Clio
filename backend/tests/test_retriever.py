@@ -8,6 +8,21 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+try:
+    from freezegun import freeze_time
+    _FREEZEGUN_AVAILABLE = True
+except ImportError:
+    _FREEZEGUN_AVAILABLE = False
+    # Provide a no-op decorator so tests are skipped gracefully
+    def freeze_time(dt):
+        import functools
+        def decorator(fn):
+            @functools.wraps(fn)
+            def wrapper(*args, **kwargs):
+                pytest.skip("freezegun not installed")
+            return wrapper
+        return decorator
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -246,3 +261,71 @@ async def test_retrieve_respects_top_k():
         results = await retriever.retrieve("show me stuff", top_k=3)
 
     assert len(results) <= 3
+
+
+# ---------------------------------------------------------------------------
+# 9. Extended time keywords (Phase 2)
+# ---------------------------------------------------------------------------
+
+_FROZEN_DT = "2026-03-20 14:30:00"  # Friday, 14:30
+
+
+@freeze_time(_FROZEN_DT)
+def test_retrieve_extended_time_keywords():
+    from rag.retriever import _parse_time_range
+    from datetime import datetime
+
+    now = datetime(2026, 3, 20, 14, 30, 0)
+    today_midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # last 3 days
+    tr = _parse_time_range("最近3天的活动")
+    assert tr is not None
+    assert abs(tr[0] - (now.timestamp() - 72 * 3600)) < 5
+    assert abs(tr[1] - now.timestamp()) < 5
+
+    tr = _parse_time_range("last 3 days summary")
+    assert tr is not None
+
+    tr = _parse_time_range("past 3 days")
+    assert tr is not None
+
+    # this month
+    tr = _parse_time_range("这个月做了什么")
+    assert tr is not None
+    first_of_month = today_midnight.replace(day=1)
+    assert abs(tr[0] - first_of_month.timestamp()) < 5
+    assert abs(tr[1] - now.timestamp()) < 5
+
+    tr = _parse_time_range("this month report")
+    assert tr is not None
+
+    # this morning → 00:00 to 12:00
+    tr = _parse_time_range("上午我做了什么")
+    assert tr is not None
+    assert abs(tr[0] - today_midnight.timestamp()) < 5
+    assert abs(tr[1] - today_midnight.replace(hour=12).timestamp()) < 5
+
+    tr = _parse_time_range("this morning activity")
+    assert tr is not None
+
+    # this afternoon → 12:00 to 18:00
+    tr = _parse_time_range("下午有什么")
+    assert tr is not None
+    assert abs(tr[0] - today_midnight.replace(hour=12).timestamp()) < 5
+    assert abs(tr[1] - today_midnight.replace(hour=18).timestamp()) < 5
+
+    tr = _parse_time_range("this afternoon")
+    assert tr is not None
+
+    # tonight / this evening → 18:00 to now
+    tr = _parse_time_range("今晚我看了什么")
+    assert tr is not None
+    assert abs(tr[0] - today_midnight.replace(hour=18).timestamp()) < 5
+    assert abs(tr[1] - now.timestamp()) < 5
+
+    tr = _parse_time_range("tonight plans")
+    assert tr is not None
+
+    tr = _parse_time_range("this evening activity")
+    assert tr is not None
