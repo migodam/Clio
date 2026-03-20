@@ -198,6 +198,57 @@ async def get_pinned_all() -> list[dict]:
     return rows
 
 
+async def get_events_today(date_str: str) -> list[dict]:
+    """
+    Return events for the given date (YYYY-MM-DD), ordered by timestamp DESC, limit 50.
+
+    Args:
+        date_str: Date string in YYYY-MM-DD format.
+
+    Returns:
+        List of events row dicts.
+    """
+    conn = sqlite3.connect(settings.SQLITE_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        cursor = conn.execute(
+            "SELECT * FROM events WHERE date_str = ? ORDER BY timestamp DESC LIMIT 50",
+            (date_str,),
+        )
+        return [dict(row) for row in cursor.fetchall()]
+    except Exception:
+        logger.exception("get_events_today failed for date_str=%s", date_str)
+        raise
+    finally:
+        conn.close()
+
+
+async def get_events_range(start: str, end: str) -> list[dict]:
+    """
+    Return events in the date range [start, end] inclusive, ordered by timestamp DESC, limit 200.
+
+    Args:
+        start: Start date string in YYYY-MM-DD format.
+        end: End date string in YYYY-MM-DD format.
+
+    Returns:
+        List of events row dicts.
+    """
+    conn = sqlite3.connect(settings.SQLITE_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        cursor = conn.execute(
+            "SELECT * FROM events WHERE date_str >= ? AND date_str <= ? ORDER BY timestamp DESC LIMIT 200",
+            (start, end),
+        )
+        return [dict(row) for row in cursor.fetchall()]
+    except Exception:
+        logger.exception("get_events_range failed for %s to %s", start, end)
+        raise
+    finally:
+        conn.close()
+
+
 async def get_recent_files(limit: int = 20) -> list[dict]:
     """
     Return the most recently accessed files.

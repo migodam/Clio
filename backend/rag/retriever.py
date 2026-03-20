@@ -20,6 +20,11 @@ _TODAY_KW = {"today", "今天"}
 _YESTERDAY_KW = {"yesterday", "昨天"}
 _THIS_WEEK_KW = {"this week", "本周", "这周"}
 _LAST_WEEK_KW = {"last week", "上周", "上个星期"}
+_LAST_3_DAYS_KW = {"最近3天", "last 3 days", "past 3 days"}
+_THIS_MONTH_KW = {"这个月", "this month"}
+_MORNING_KW = {"上午", "this morning"}
+_AFTERNOON_KW = {"下午", "this afternoon"}
+_EVENING_KW = {"今晚", "tonight", "this evening"}
 
 
 def _parse_time_range(query: str) -> Optional[tuple[float, float]]:
@@ -64,6 +69,42 @@ def _parse_time_range(query: str) -> Optional[tuple[float, float]]:
             last_monday = this_monday - timedelta(weeks=1)
             start = last_monday.timestamp()
             end = this_monday.timestamp()
+            return (start, end)
+
+    # "最近3天" / "last 3 days" / "past 3 days"
+    for kw in _LAST_3_DAYS_KW:
+        if kw in q_lower:
+            start = (now - timedelta(hours=72)).timestamp()
+            end = now.timestamp()
+            return (start, end)
+
+    # "这个月" / "this month"
+    for kw in _THIS_MONTH_KW:
+        if kw in q_lower:
+            first_of_month = today_midnight.replace(day=1)
+            start = first_of_month.timestamp()
+            end = now.timestamp()
+            return (start, end)
+
+    # "上午" / "this morning" → today 00:00 to today 12:00
+    for kw in _MORNING_KW:
+        if kw in q_lower:
+            start = today_midnight.timestamp()
+            end = today_midnight.replace(hour=12).timestamp()
+            return (start, end)
+
+    # "下午" / "this afternoon" → today 12:00 to today 18:00
+    for kw in _AFTERNOON_KW:
+        if kw in q_lower:
+            start = today_midnight.replace(hour=12).timestamp()
+            end = today_midnight.replace(hour=18).timestamp()
+            return (start, end)
+
+    # "今晚" / "tonight" / "this evening" → today 18:00 to now
+    for kw in _EVENING_KW:
+        if kw in q_lower:
+            start = today_midnight.replace(hour=18).timestamp()
+            end = now.timestamp()
             return (start, end)
 
     return None

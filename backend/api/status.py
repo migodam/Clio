@@ -7,6 +7,7 @@ Checks: Ollama reachability + model presence (local mode),
 
 POST /settings — write non-null fields to .env, return restart_required flag.
 """
+import sqlite3
 from pathlib import Path
 import re
 import httpx
@@ -15,6 +16,22 @@ from pydantic import BaseModel
 from config import settings
 
 router = APIRouter()
+
+
+def _collector_status(collector) -> str:
+    if collector is None:
+        return "not_started"
+    return "running" if getattr(collector, "_running", False) else "stopped"
+
+
+def _events_total() -> int:
+    try:
+        conn = sqlite3.connect(settings.SQLITE_PATH)
+        count = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        conn.close()
+        return count
+    except Exception:
+        return -1
 
 
 class SettingsUpdate(BaseModel):
@@ -28,6 +45,9 @@ class SettingsUpdate(BaseModel):
 
 @router.get("/status")
 async def get_status():
+    import state
+    from collectors.event_buffer import event_buffer
+
     llm_info = (
         await _check_ollama() if settings.LLM_MODE == "local" else _check_api_mode()
     )
@@ -42,6 +62,13 @@ async def get_status():
             "ok": Path(settings.SQLITE_PATH).exists(),
             "path": settings.SQLITE_PATH,
         },
+        "collectors": {
+            "file_watcher": _collector_status(state.file_watcher),
+            "window_tracker": _collector_status(state.window_tracker),
+            "screenpipe": _collector_status(state.screen_pipe),
+        },
+        "events_buffered": event_buffer.size,
+        "events_total": _events_total(),
     }
 
 
