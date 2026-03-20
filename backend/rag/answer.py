@@ -3,6 +3,8 @@ Answer generation — assembles context and calls LLM.
 """
 from typing import AsyncGenerator, Union
 
+import httpx
+
 from models.llm import llm_client
 
 _SYSTEM_PROMPT = (
@@ -47,4 +49,17 @@ async def answer(
         {"role": "user", "content": user_message},
     ]
 
-    return await llm_client.chat(messages, stream=stream)
+    try:
+        return await llm_client.chat(messages, stream=stream)
+    except httpx.TimeoutException:
+        if stream:
+            async def _timeout_gen():
+                yield "That took too long, try a shorter question"
+            return _timeout_gen()
+        return "That took too long, try a shorter question"
+    except Exception:
+        if stream:
+            async def _err_gen():
+                yield "I can't reach my brain right now"
+            return _err_gen()
+        return "I can't reach my brain right now"

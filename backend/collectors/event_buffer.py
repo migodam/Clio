@@ -9,7 +9,8 @@ On flush: calls embedding_client.embed() + writes to LanceDB + SQLite.
 import asyncio
 import logging
 import time
-from datetime import datetime
+from collections import deque
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from config import Settings, settings as _default_settings
@@ -30,6 +31,8 @@ class EventBuffer:
         self._dedup_cache: dict[str, float] = {}
         self._lock = asyncio.Lock()
         self._task: asyncio.Task | None = None
+        self._last_flush: str | None = None        # ISO timestamp of last flush
+        self._flush_times: deque[float] = deque(maxlen=10) # last 10 flush durations in ms
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -75,6 +78,7 @@ class EventBuffer:
             batch = self._queue.copy()
             self._queue.clear()
 
+        t0 = time.time()
         logger.info(f"EventBuffer: flushing {len(batch)} events")
         for event in batch:
             logger.debug(
@@ -107,6 +111,9 @@ class EventBuffer:
                 }
                 await insert_event(lance_data)
                 await log_event(sqlite_data)
+            elapsed_ms = (time.time() - t0) * 1000
+            self._flush_times.append(elapsed_ms)
+            self._last_flush = datetime.now(timezone.utc).isoformat(timespec="seconds")
             logger.info(f"EventBuffer: persisted {len(batch)} events")
         except Exception as exc:
             logger.error(f"EventBuffer flush error: {exc}", exc_info=True)
@@ -132,6 +139,15 @@ class EventBuffer:
     @property
     def size(self) -> int:
         return len(self._queue)
+
+    @property
+    def queue_stats(self) -> dict:
+        avg = sum(self._flush_times) / len(self._flush_times) if self._flush_times else 0
+        return {
+            "buffered": self.size,
+            "last_flush": self._last_flush,
+            "avg_flush_time_ms": round(avg),
+        }
 
     # ── Internal ──────────────────────────────────────────────────────────────
 

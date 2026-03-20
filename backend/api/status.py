@@ -47,6 +47,7 @@ class SettingsUpdate(BaseModel):
 async def get_status():
     import state
     from collectors.event_buffer import event_buffer
+    from collectors.game_detector import is_fullscreen_game_running
 
     llm_info = (
         await _check_ollama() if settings.LLM_MODE == "local" else _check_api_mode()
@@ -67,8 +68,9 @@ async def get_status():
             "window_tracker": _collector_status(state.window_tracker),
             "screenpipe": _collector_status(state.screen_pipe),
         },
-        "events_buffered": event_buffer.size,
+        "queue": event_buffer.queue_stats,
         "events_total": _events_total(),
+        "game_mode": is_fullscreen_game_running(),
     }
 
 

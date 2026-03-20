@@ -68,7 +68,12 @@ async def search_events(
             if "_distance" in row:
                 row["score"] = row.pop("_distance")
         return results
+    except FileNotFoundError:
+        return []
     except Exception as exc:
+        if "not found" in str(exc).lower():
+            logger.debug("lance_store: table not found, returning empty list")
+            return []
         logger.error(f"lance_store.search_events failed: {exc}", exc_info=True)
         raise
 
@@ -119,7 +124,12 @@ async def search_files(
             if "_distance" in row:
                 row["score"] = row.pop("_distance")
         return results
+    except FileNotFoundError:
+        return []
     except Exception as exc:
+        if "not found" in str(exc).lower():
+            logger.debug("lance_store: table not found, returning empty list")
+            return []
         logger.error(f"lance_store.search_files failed: {exc}", exc_info=True)
         raise
 

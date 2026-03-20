@@ -11,12 +11,14 @@ A locally-running Windows desktop pet that uses dual-track RAG (Retrieval-Augmen
 3. [Stack](#stack)
 4. [Setup](#setup)
 5. [Running the App](#running-the-app)
-6. [API Reference](#api-reference)
-7. [Configuration](#configuration)
-8. [Data Collection](#data-collection)
-9. [Privacy](#privacy)
-10. [Project Structure](#project-structure)
-11. [Development](#development)
+6. [Pet Sprite Art (宠物动画贴图)](#pet-sprite-art-宠物动画贴图)
+7. [API Reference](#api-reference)
+8. [Configuration](#configuration)
+9. [Data Collection](#data-collection)
+10. [Privacy](#privacy)
+11. [Project Structure](#project-structure)
+12. [Development](#development)
+13. [Build & Package](#build--package)
 
 ---
 
@@ -199,6 +201,70 @@ npm run tauri build
 
 ---
 
+## Pet Sprite Art (宠物动画贴图)
+
+> 以下说明用中文，方便自制贴图时参考。
+
+### 放置位置
+
+将所有 PNG 图片放到以下目录（如果目录不存在请手动创建）：
+
+```
+frontend/
+└── public/
+    └── assets/
+        └── sprites/
+            ├── idle/
+            │   ├── idle_000.png
+            │   ├── idle_001.png
+            │   ├── ...
+            │   └── idle_007.png        ← 共 8 帧（000~007）
+            ├── thinking/
+            │   ├── thinking_000.png
+            │   ├── ...
+            │   └── thinking_005.png    ← 共 6 帧（000~005）
+            ├── talking/
+            ├── happy/
+            ├── receive_file/
+            ├── drag/
+            ├── sleep/
+            └── confused/
+```
+
+### 各状态规格
+
+| 状态 | 帧数 | FPS | 循环 | 说明 |
+|------|------|-----|------|------|
+| `idle` | 8 | 8 | ✅ 循环 | 默认待机 |
+| `thinking` | 6 | 6 | ✅ 循环 | 正在处理问题 |
+| `talking` | 6 | 8 | ✅ 循环 | 正在回答 |
+| `happy` | 6 | 10 | ❌ 播完回待机 | 收到文件成功 |
+| `receive_file` | 8 | 10 | ❌ 播完回待机 | 拖入文件时 |
+| `drag` | 4 | 8 | ✅ 循环 | 被拖动时 |
+| `sleep` | 6 | 4 | ✅ 循环 | 30分钟无操作后 |
+| `confused` | 6 | 6 | ❌ 播完回待机 | 操作失败时 |
+
+### 图片命名规则
+
+文件名格式：`{状态}_{三位数帧号}.png`，例如：
+
+```
+idle_000.png   ← 第 1 帧（从 000 开始）
+idle_001.png
+idle_007.png   ← 第 8 帧（最后一帧）
+```
+
+### 图片尺寸
+
+- 推荐：**120 × 120 px**（与窗口尺寸匹配）
+- 格式：PNG，支持透明背景（RGBA）
+
+### 如果没有图片会怎样？
+
+不放图片也可以正常运行。程序会显示**纯色占位方块**，方块上标注当前状态名称和帧号，方便调试。只要放入图片，程序启动时会自动检测并切换到真实贴图模式。
+
+---
+
 ## API Reference
 
 ### Chat
@@ -259,7 +325,12 @@ npm run tauri build
     "window_tracker": "running",
     "screenpipe": "running"
   },
-  "events_buffered": 3,
+  "queue": {
+    "buffered": 3,
+    "last_flush": "2026-03-20T14:30:00+00:00",
+    "avg_flush_time_ms": 142
+  },
+  "game_mode": false,
   "events_total": 1247
 }
 ```
@@ -285,6 +356,7 @@ All config is read from `.env` at startup via `config.py` (Pydantic `BaseSetting
 | `TOP_K` | `5` | Chunks returned per RAG query |
 | `PINNED_WEIGHT` | `1.5` | Score multiplier for pinned memories |
 | `BACKEND_PORT` | `8765` | FastAPI listen port |
+| `LLM_TIMEOUT` | `30` | LLM request timeout in seconds (read timeout; connect timeout is fixed at 10s) |
 
 ---
 
@@ -364,8 +436,9 @@ Clio/
 │   │   ├── memory.py              # pin_file, pin_text, delete
 │   │   └── status.py              # GET /status, POST /settings
 │   ├── collectors/
-│   │   ├── event_buffer.py        # In-memory queue + batch flush
+│   │   ├── event_buffer.py        # In-memory queue + batch flush + queue_stats
 │   │   ├── file_watcher.py        # watchdog-based file monitoring
+│   │   ├── game_detector.py       # Fullscreen game detection (CPU fallback)
 │   │   ├── window_tracker.py      # win32gui active-window polling
 │   │   ├── screen_pipe.py         # screenpipe OCR polling
 │   │   └── privacy_filter.py      # Content privacy gating
@@ -374,7 +447,7 @@ Clio/
 │   │   └── chunker.py             # Overlapping text chunker
 │   ├── models/
 │   │   ├── embedding.py           # BGE-M3 via Ollama
-│   │   └── llm.py                 # Qwen3 local / OpenAI-compat API
+│   │   └── llm.py                 # Qwen3 local / OpenAI-compat API + game-aware CPU
 │   ├── rag/
 │   │   ├── retriever.py           # Dual-track retrieval + time parsing
 │   │   └── answer.py              # Prompt assembly + streaming LLM call
@@ -382,13 +455,32 @@ Clio/
 │   │   ├── init_db.py             # Schema initialization (run once)
 │   │   ├── lance_store.py         # LanceDB read/write
 │   │   └── sqlite_store.py        # SQLite read/write
-│   └── tests/                     # 127 tests (pytest)
+│   └── tests/                     # 127+ tests (pytest)
 ├── frontend/
+│   ├── public/
+│   │   └── assets/sprites/        # PNG sprite frames (see Sprite Art section)
 │   └── src/
-│       ├── Pet.jsx                # Sprite sheet player (7 states)
-│       ├── ChatBubble.jsx         # SSE stream consumer
-│       ├── DropZone.jsx           # Drag-and-drop → POST /pin_file
-│       └── MemoryPanel.jsx        # View/delete pinned memories
+│       ├── App.jsx                # Root — PetStateProvider, DropZone, loading screen
+│       ├── constants.js           # API_BASE (driven by VITE_BACKEND_URL env var)
+│       ├── sprites.js             # SPRITE_CONFIG + STATE_PRIORITY
+│       ├── context/
+│       │   └── PetStateContext.jsx  # Priority-gated state machine + sleep timer
+│       ├── components/
+│       │   ├── Pet.jsx            # Sprite animation engine + Tauri drag
+│       │   ├── ChatBubble.jsx     # SSE chat + pet state + streaming cursor
+│       │   ├── DropZone.jsx       # Full-window drag-drop → POST /pin_file
+│       │   ├── MemoryPanel.jsx    # Right-click panel (pinned/today/stats)
+│       │   └── Settings.jsx       # Settings panel
+│       └── hooks/
+│           └── useBackendReady.js # Startup polling hook
+│   └── src-tauri/
+│       ├── src/main.rs            # System tray + hide-on-close
+│       ├── Cargo.toml
+│       ├── build.rs
+│       ├── icons/tray.png         # 32×32 tray icon
+│       └── tauri.conf.json
+├── scripts/
+│   └── build.py                   # PyInstaller + Tauri build pipeline
 ├── data/                          # Gitignored — LanceDB + SQLite live here
 └── .env                           # Gitignored — copy from .env.example
 ```
@@ -419,3 +511,42 @@ python -m pytest -v
 - `EventBuffer.add()` is **synchronous** and thread-safe — safe to call from any thread
 - Collectors run in background threads (not asyncio tasks) — `win32gui` and `requests` are blocking
 - Async calls from collector threads use `asyncio.run_coroutine_threadsafe(coro, loop)`
+
+---
+
+## Build & Package
+
+Build a distributable Windows `.exe` installer (requires the backend venv to be set up first):
+
+```bash
+python scripts/build.py
+```
+
+The script runs four steps:
+1. Installs `pyinstaller` into the backend venv
+2. Packages `backend/main.py` into a single `clio-backend.exe` via PyInstaller
+3. Copies the binary to `frontend/src-tauri/binaries/clio-backend-x86_64-pc-windows-msvc.exe` (Tauri sidecar convention)
+4. Runs `npm run tauri build` to produce an NSIS installer
+
+Output: `frontend/src-tauri/target/release/bundle/nsis/DesktopPet_*.exe`
+
+### System Tray
+
+The built app minimizes to the system tray instead of exiting when you close the window:
+
+- **Right-click tray icon** → Show Pet / Hide Pet / Open Memory Panel / Settings / Quit
+- Window close button → hides to tray (use "Quit" from tray to fully exit)
+- Tray icon: `frontend/src-tauri/icons/tray.png` (replace with your own 32×32 PNG)
+
+### Pet States & Interactions
+
+| Interaction | Pet State |
+|-------------|-----------|
+| Idle (no input for 30 min) | `sleep` |
+| Typing a question | `thinking` |
+| Receiving answer stream | `talking` |
+| Dragging a file over window | `receive_file` |
+| File pinned successfully | `happy` (returns to idle) |
+| Drop failed / backend error | `confused` (returns to idle) |
+| Dragging the window | `drag` |
+| Right-click pet | Opens Memory Panel |

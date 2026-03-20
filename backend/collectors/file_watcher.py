@@ -198,7 +198,9 @@ class FileWatcher:
         self._observer = Observer()
         for d in watch_dirs:
             p = Path(d)
-            p.mkdir(parents=True, exist_ok=True)
+            if not p.exists():
+                logger.warning("FileWatcher: watch dir does not exist, skipping: %s", d)
+                continue
             self._observer.schedule(handler, str(p), recursive=True)
             logger.info("FileWatcher: watching %s", d)
 

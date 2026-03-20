@@ -2,6 +2,7 @@
 Tests for rag/answer.py — context injection and LLM call delegation.
 """
 import pytest
+import httpx
 from types import AsyncGeneratorType
 from unittest.mock import patch
 
@@ -95,3 +96,55 @@ async def test_answer_content_truncation():
     # The full 300-char string must NOT appear; at most 200 x's should be present
     assert "x" * 201 not in user_msg
     assert "x" * 200 in user_msg
+
+
+@pytest.mark.asyncio
+async def test_answer_nonstream_timeout_returns_fallback():
+    """stream=False, LLM raises httpx.TimeoutException → fallback string returned."""
+    async def fake_chat(messages, stream=True):
+        raise httpx.TimeoutException("timed out")
+
+    with patch("rag.answer.llm_client.chat", side_effect=fake_chat):
+        result = await answer("What did I do?", [], stream=False)
+
+    assert result == "That took too long, try a shorter question"
+
+
+@pytest.mark.asyncio
+async def test_answer_nonstream_generic_exception_returns_fallback():
+    """stream=False, LLM raises a generic Exception → fallback string returned."""
+    async def fake_chat(messages, stream=True):
+        raise RuntimeError("connection refused")
+
+    with patch("rag.answer.llm_client.chat", side_effect=fake_chat):
+        result = await answer("What did I do?", [], stream=False)
+
+    assert result == "I can't reach my brain right now"
+
+
+@pytest.mark.asyncio
+async def test_answer_stream_timeout_yields_fallback():
+    """stream=True, LLM raises httpx.TimeoutException → generator yields fallback."""
+    async def fake_chat(messages, stream=True):
+        raise httpx.TimeoutException("timed out")
+
+    with patch("rag.answer.llm_client.chat", side_effect=fake_chat):
+        result = await answer("What did I do?", [], stream=True)
+
+    assert isinstance(result, AsyncGeneratorType)
+    chunks = [chunk async for chunk in result]
+    assert chunks == ["That took too long, try a shorter question"]
+
+
+@pytest.mark.asyncio
+async def test_answer_stream_generic_exception_yields_fallback():
+    """stream=True, LLM raises a generic Exception → generator yields fallback."""
+    async def fake_chat(messages, stream=True):
+        raise RuntimeError("connection refused")
+
+    with patch("rag.answer.llm_client.chat", side_effect=fake_chat):
+        result = await answer("What did I do?", [], stream=True)
+
+    assert isinstance(result, AsyncGeneratorType)
+    chunks = [chunk async for chunk in result]
+    assert chunks == ["I can't reach my brain right now"]

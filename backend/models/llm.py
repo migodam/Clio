@@ -9,9 +9,12 @@ Both modes expose identical async interface. The rest of the codebase must
 never check LLM_MODE — only use this client.
 """
 import json
+import logging
 from typing import AsyncGenerator, Union
 import httpx
 from config import Settings, settings as _default_settings
+
+logger = logging.getLogger(__name__)
 
 
 class LLMClient:
@@ -65,16 +68,21 @@ class LLMClient:
     # ── Local (Ollama) helpers ────────────────────────────────────────────────
 
     async def _local_chat(self, messages, stream):
-        payload = {"model": self._cfg.LLM_MODEL, "messages": messages, "stream": stream}
+        from collectors.game_detector import is_fullscreen_game_running
+        _game_running = is_fullscreen_game_running()
+        if _game_running:
+            logger.info("Game detected — switching to CPU inference")
+        options = {"options": {"num_gpu": 0}} if _game_running else {}
+        payload = {"model": self._cfg.LLM_MODEL, "messages": messages, "stream": stream, **options}
         if stream:
             return self._local_stream(payload)
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=self._cfg.LLM_TIMEOUT, write=10.0, pool=5.0)) as client:
             resp = await client.post(f"{self._cfg.OLLAMA_BASE_URL}/api/chat", json=payload)
             resp.raise_for_status()
             return resp.json()["message"]["content"]
 
     async def _local_stream(self, payload) -> AsyncGenerator[str, None]:
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=self._cfg.LLM_TIMEOUT, write=10.0, pool=5.0)) as client:
             async with client.stream(
                 "POST", f"{self._cfg.OLLAMA_BASE_URL}/api/chat", json=payload
             ) as resp:

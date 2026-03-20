@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     # Ollama (used in local mode for LLM, always for embeddings)
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     LLM_MODEL: str = "qwen3:8b"
+    LLM_TIMEOUT: int = 30
     EMBED_MODEL: str = "bge-m3"
 
     # API mode (OpenAI-compatible)
