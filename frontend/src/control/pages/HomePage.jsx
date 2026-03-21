@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { useStatus } from '../../hooks/useStatus'
 import { usePetWindow } from '../../context/PetWindowContext'
 import StatusBadge from '../components/StatusBadge'
@@ -12,6 +13,11 @@ export default function HomePage() {
   const [eventsToday, setEventsToday] = useState(null)
   const [pinnedCount, setPinnedCount] = useState(null)
 
+  // Backend process state
+  const [backendRunning, setBackendRunning] = useState(false)
+  const [backendError, setBackendError] = useState(null)
+  const [backendLoading, setBackendLoading] = useState(false)
+
   useEffect(() => {
     fetch(`${API_BASE}/events/today`)
       .then(r => r.json())
@@ -23,6 +29,46 @@ export default function HomePage() {
       .then(d => setPinnedCount((d.items ?? d).length))
       .catch(() => setPinnedCount(0))
   }, [])
+
+  // Poll backend process status every 3s
+  const checkBackend = useCallback(async () => {
+    try {
+      const running = await invoke('get_backend_running')
+      setBackendRunning(running)
+    } catch (_) {}
+  }, [])
+
+  useEffect(() => {
+    checkBackend()
+    const id = setInterval(checkBackend, 3000)
+    return () => clearInterval(id)
+  }, [checkBackend])
+
+  const handleStartBackend = async () => {
+    setBackendLoading(true)
+    setBackendError(null)
+    try {
+      await invoke('start_backend')
+      await checkBackend()
+    } catch (e) {
+      setBackendError(String(e))
+    } finally {
+      setBackendLoading(false)
+    }
+  }
+
+  const handleStopBackend = async () => {
+    setBackendLoading(true)
+    setBackendError(null)
+    try {
+      await invoke('stop_backend')
+      setBackendRunning(false)
+    } catch (e) {
+      setBackendError(String(e))
+    } finally {
+      setBackendLoading(false)
+    }
+  }
 
   if (loading) return <div style={{ color: '#888', padding: 20 }}>Loading status...</div>
   if (error) return <div style={{ color: '#ef4444', padding: 20 }}>Backend error: {error}</div>
@@ -82,28 +128,65 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Pet Control */}
-      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12, color: '#444' }}>Desktop Pet</h2>
-      <div style={{ ...cardStyle, maxWidth: 400, textAlign: 'center' }}>
-        <div style={{ fontSize: 14, color: '#555', marginBottom: 16 }}>
-          Pet is <strong>{isPetRunning ? 'running' : 'not running'}</strong>
+      {/* Backend + Pet Control */}
+      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12, color: '#444' }}>Process Control</h2>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+
+        {/* Backend */}
+        <div style={{ ...cardStyle, textAlign: 'center' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#333', marginBottom: 12 }}>Backend Server</div>
+          <div style={{ marginBottom: 12 }}>
+            <StatusBadge
+              status={backendRunning ? 'ok' : 'stopped'}
+              label={backendRunning ? 'Running (port 8765)' : 'Stopped'}
+            />
+          </div>
+          {backendError && <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 10 }}>{backendError}</div>}
+          {!backendRunning ? (
+            <button
+              onClick={handleStartBackend}
+              disabled={backendLoading}
+              style={{ background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, cursor: backendLoading ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: backendLoading ? 0.7 : 1 }}
+            >
+              {backendLoading ? 'Starting…' : 'Start Backend'}
+            </button>
+          ) : (
+            <button
+              onClick={handleStopBackend}
+              disabled={backendLoading}
+              style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, cursor: backendLoading ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: backendLoading ? 0.7 : 1 }}
+            >
+              {backendLoading ? 'Stopping…' : 'Stop Backend'}
+            </button>
+          )}
         </div>
-        {petError && <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 12 }}>{petError}</div>}
-        {!isPetRunning ? (
-          <button
-            onClick={launchPet}
-            style={{ background: '#22c55e', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 28px', fontSize: 14, cursor: 'pointer', fontWeight: 600 }}
-          >
-            Launch Pet
-          </button>
-        ) : (
-          <button
-            onClick={stopPet}
-            style={{ background: '#94a3b8', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 28px', fontSize: 14, cursor: 'pointer', fontWeight: 600 }}
-          >
-            Stop Pet
-          </button>
-        )}
+
+        {/* Pet */}
+        <div style={{ ...cardStyle, textAlign: 'center' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#333', marginBottom: 12 }}>Desktop Pet</div>
+          <div style={{ marginBottom: 12 }}>
+            <StatusBadge
+              status={isPetRunning ? 'ok' : 'stopped'}
+              label={isPetRunning ? 'Running' : 'Not running'}
+            />
+          </div>
+          {petError && <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 10 }}>{petError}</div>}
+          {!isPetRunning ? (
+            <button
+              onClick={launchPet}
+              style={{ background: '#22c55e', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}
+            >
+              Launch Pet
+            </button>
+          ) : (
+            <button
+              onClick={stopPet}
+              style={{ background: '#94a3b8', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}
+            >
+              Stop Pet
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
