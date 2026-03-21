@@ -20,6 +20,27 @@ fn project_root() -> std::path::PathBuf {
         .to_path_buf()
 }
 
+/// Returns (exe_path, args, working_dir).
+/// In a production install, runs the bundled clio-backend.exe (no args needed).
+/// In development, runs uvicorn via the project venv.
+fn find_backend_exe() -> (std::path::PathBuf, Vec<String>, std::path::PathBuf) {
+    if let Ok(app_exe) = std::env::current_exe() {
+        if let Some(dir) = app_exe.parent() {
+            let bundled = dir.join("clio-backend.exe");
+            if bundled.exists() {
+                return (bundled, vec![], dir.to_path_buf());
+            }
+        }
+    }
+    // Development fallback: venv uvicorn
+    let root = project_root();
+    (
+        root.join("venv/Scripts/uvicorn.exe"),
+        vec!["main:app".into(), "--port".into(), "8765".into()],
+        root.join("backend"),
+    )
+}
+
 fn start_backend_inner(state: &tauri::State<BackendState>) -> Result<String, String> {
     let mut guard = state.0.lock().unwrap();
     // If already running and still alive, do nothing
@@ -31,13 +52,11 @@ fn start_backend_inner(state: &tauri::State<BackendState>) -> Result<String, Str
         *guard = None;
     }
 
-    let root = project_root();
-    let uvicorn = root.join("venv/Scripts/uvicorn.exe");
-    let backend_dir = root.join("backend");
+    let (exe, args, cwd) = find_backend_exe();
 
-    let child = Command::new(&uvicorn)
-        .args(["main:app", "--port", "8765"])
-        .current_dir(&backend_dir)
+    let child = Command::new(&exe)
+        .args(&args)
+        .current_dir(&cwd)
         .spawn()
         .map_err(|e| format!("Failed to start backend: {e}"))?;
 
