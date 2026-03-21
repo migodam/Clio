@@ -57,7 +57,8 @@ def test_pin_file_stub(client, tmp_path):
         mock_insert.return_value = "chunk-id"
         mock_upsert.return_value = "file-id"
         mock_add.return_value = "pinned-id"
-        resp = client.post("/pin_file", json={"file_path": str(f)})
+        with open(str(f), "rb") as fh:
+            resp = client.post("/pin_file", files={"file": ("test.txt", fh, "text/plain")})
 
     assert resp.status_code == 200
     data = resp.json()
@@ -72,7 +73,7 @@ def test_pin_text_stub(client):
         mock_embed.return_value = [[0.1] * 1024]
         mock_insert.return_value = "chunk-id"
         mock_add.return_value = "pinned-id"
-        resp = client.post("/pin_text", json={"text": "remember this", "label": "note"})
+        resp = client.post("/pin_text", json={"content": "remember this", "label": "note"})
 
     assert resp.status_code == 200
     assert "id" in resp.json()

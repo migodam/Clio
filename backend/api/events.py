@@ -3,7 +3,7 @@ GET /events/today  — today's behavior event summary
 GET /events/range  — events over a date range
 """
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -59,3 +59,28 @@ async def get_events_range(
     events = await sqlite_store.get_events_range(start, end)
     label = f"{start}/{end}"
     return _build_summary(events, label)
+
+
+@router.get("/events/stats")
+async def get_events_stats(
+    start: str = Query(default=None),
+    end: str = Query(default=None),
+):
+    today = date.today()
+    start_date = start or (today - timedelta(days=6)).isoformat()
+    end_date = end or today.isoformat()
+    try:
+        date.fromisoformat(start_date)
+        date.fromisoformat(end_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    events = await sqlite_store.get_events_range(start_date, end_date)
+    summary = _build_summary(events, f"{start_date}/{end_date}")
+    return {
+        "start": start_date,
+        "end": end_date,
+        "by_type": summary["by_type"],
+        "total_events": summary["total_events"],
+        "top_apps": summary["top_apps"],
+        "truncated": len(events) == 200,
+    }

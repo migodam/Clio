@@ -38,9 +38,50 @@ class SettingsUpdate(BaseModel):
     LLM_MODE: str | None = None
     OLLAMA_BASE_URL: str | None = None
     LLM_MODEL: str | None = None
+    LLM_TIMEOUT: int | None = None
+    EMBED_MODEL: str | None = None
     API_BASE_URL: str | None = None
     API_KEY: str | None = None
+    API_EMBED_MODEL: str | None = None
     WATCH_DIRS: str | None = None
+    SCREENPIPE_URL: str | None = None
+    EMBED_BATCH_INTERVAL: int | None = None
+    EMBED_BATCH_SIZE: int | None = None
+    TOP_K: int | None = None
+    PINNED_WEIGHT: float | None = None
+    BACKEND_PORT: int | None = None
+
+
+@router.get("/settings")
+async def get_settings():
+    """Return current effective settings (all configurable fields)."""
+    return {
+        "LLM_MODE": settings.LLM_MODE,
+        "OLLAMA_BASE_URL": settings.OLLAMA_BASE_URL,
+        "LLM_MODEL": settings.LLM_MODEL,
+        "LLM_TIMEOUT": settings.LLM_TIMEOUT,
+        "EMBED_MODEL": settings.EMBED_MODEL,
+        "API_BASE_URL": settings.API_BASE_URL,
+        "WATCH_DIRS": settings.WATCH_DIRS,
+        "SCREENPIPE_URL": settings.SCREENPIPE_URL,
+        "EMBED_BATCH_INTERVAL": settings.EMBED_BATCH_INTERVAL,
+        "EMBED_BATCH_SIZE": settings.EMBED_BATCH_SIZE,
+        "TOP_K": settings.TOP_K,
+        "PINNED_WEIGHT": settings.PINNED_WEIGHT,
+        "BACKEND_PORT": settings.BACKEND_PORT,
+    }
+
+
+@router.get("/ollama/models")
+async def get_ollama_models():
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(f"{settings.OLLAMA_BASE_URL}/api/tags")
+            resp.raise_for_status()
+            models = [m["name"] for m in resp.json().get("models", [])]
+            return {"models": models}
+    except Exception as exc:
+        return {"models": [], "error": str(exc)}
 
 
 @router.get("/status")
@@ -120,7 +161,8 @@ async def update_settings(update: SettingsUpdate):
     if not changes:
         return {"success": True, "restart_required": False}
 
-    if "LLM_MODE" in changes:
+    RESTART_FIELDS = {"LLM_MODE", "OLLAMA_BASE_URL", "EMBED_MODEL", "API_BASE_URL", "API_KEY", "BACKEND_PORT"}
+    if changes.keys() & RESTART_FIELDS:
         restart_required = True
 
     # Update or append each key

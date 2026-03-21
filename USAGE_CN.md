@@ -1,6 +1,7 @@
 # Clio 详细使用手册
 
 > 完整的中文使用说明，涵盖安装、配置、日常使用、功能说明等所有内容。
+> 当前版本：**Phase 4**（控制面板 + 桌面宠物双窗口模式）
 
 ---
 
@@ -9,18 +10,22 @@
 1. [前置条件](#1-前置条件)
 2. [首次安装与配置](#2-首次安装与配置)
 3. [日常启动流程](#3-日常启动流程)
-4. [界面功能详解](#4-界面功能详解)
-   - [4.1 宠物本体](#41-宠物本体)
-   - [4.2 聊天气泡（Chat）](#42-聊天气泡chat)
-   - [4.3 Settings 设置面板](#43-settings-设置面板)
-   - [4.4 拖拽上传文件（DropZone）](#44-拖拽上传文件dropzone)
-   - [4.5 记忆面板（Memory Panel）](#45-记忆面板memory-panel)
-   - [4.6 系统托盘](#46-系统托盘)
-5. [.env 配置文件详解](#5-env-配置文件详解)
-6. [配置不同的 LLM 模式](#6-配置不同的-llm-模式)
-7. [添加自定义宠物贴图](#7-添加自定义宠物贴图)
-8. [打包成安装包](#8-打包成安装包)
-9. [常见问题排查](#9-常见问题排查)
+4. [首次运行：新手引导向导](#4-首次运行新手引导向导)
+5. [控制面板详解](#5-控制面板详解)
+   - [5.1 主页（Home）](#51-主页home)
+   - [5.2 活动记录（Activity）](#52-活动记录activity)
+   - [5.3 记忆管理（Memory）](#53-记忆管理memory)
+   - [5.4 设置（Settings）](#54-设置settings)
+6. [桌面宠物详解](#6-桌面宠物详解)
+   - [6.1 宠物本体操作](#61-宠物本体操作)
+   - [6.2 聊天功能](#62-聊天功能)
+   - [6.3 宠物动画状态](#63-宠物动画状态)
+7. [系统托盘](#7-系统托盘)
+8. [.env 配置文件详解](#8-env-配置文件详解)
+9. [配置不同的 LLM 模式](#9-配置不同的-llm-模式)
+10. [添加自定义宠物贴图](#10-添加自定义宠物贴图)
+11. [打包成安装包](#11-打包成安装包)
+12. [常见问题排查](#12-常见问题排查)
 
 ---
 
@@ -63,20 +68,14 @@ venv\Scripts\activate
 pip install fastapi uvicorn lancedb watchdog markitdown pywin32 psutil python-dotenv pyarrow requests freezegun
 ```
 
-### 2.3 配置环境变量
+### 2.3 配置环境变量（可选，新手引导会帮你完成）
 
 ```bash
 # 在项目根目录
 copy .env.example .env
 ```
 
-用记事本或 VS Code 打开 `.env`，**至少修改以下这一项**：
-
-```env
-WATCH_DIRS=C:/Users/你的用户名/Desktop,C:/Users/你的用户名/Documents
-```
-
-其他项保持默认即可。完整配置说明见 [第 5 节](#5-env-配置文件详解)。
+> Phase 4 新增了**新手引导向导**，首次启动时会引导你完成 Ollama 连接检测、模型选择和监控目录设置，**无需手动编辑 .env 文件**。
 
 ### 2.4 初始化数据库（仅需一次）
 
@@ -148,41 +147,229 @@ cd D:\你的项目路径\Clio\frontend
 npm run tauri dev
 ```
 
-几秒后，屏幕右侧（默认位置）会出现一个小窗口显示宠物。
+几秒后，屏幕上会出现 **Clio 控制面板**（1100×700 的普通窗口）。
 
-> **首次编译** 会下载 Rust 依赖，可能需要 5~10 分钟，之后启动会很快。
+> **Phase 4 变化：** 与旧版不同，Clio 启动后首先显示**控制面板**，而非直接显示透明宠物。宠物需要在控制面板中手动启动。
 
 ---
 
-## 4. 界面功能详解
+## 4. 首次运行：新手引导向导
 
-### 4.1 宠物本体
+**首次启动**（或清除浏览器本地存储后）会自动显示新手引导向导，共 3 步：
 
-宠物是一个 120×120 的透明悬浮窗口，常驻在屏幕上方。
+### 第 1 步：Ollama 连接检测
+
+点击 **Check Connection** 按钮，Clio 会尝试连接 Ollama：
+
+- **绿色提示（Connected）**：连接正常，显示当前模型名称，点击 **Continue →** 继续
+- **红色提示（Not connected）**：连接失败，按提示操作：
+  1. 安装 Ollama（ollama.ai）
+  2. 在命令行运行 `ollama serve`
+  3. 运行 `ollama pull qwen3:8b`
+  4. 再次点击 **Check Connection**
+
+### 第 2 步：选择语言模型
+
+从下拉菜单中选择你已下载的 Ollama 模型（默认选中 `qwen3:8b`）。
+
+- 嵌入模型固定为 **BGE-M3**（本地运行，无需选择）
+- 点击 **Apply →** 保存配置并进入下一步
+
+### 第 3 步：设置监控目录
+
+在文本框中填写你希望 Clio 监控的文件夹（每行一个路径）：
+
+```
+C:\Users\你的用户名\Desktop
+C:\Users\你的用户名\Documents
+C:\Users\你的用户名\Downloads
+```
+
+- 点击 **Finish** 保存并进入控制面板
+- 点击 **Skip** 跳过（可以之后在设置中添加）
+
+完成向导后，**以后启动都会直接进入控制面板主页**，不再显示向导。
+
+> 如果需要重新运行向导，在浏览器开发者工具中执行 `localStorage.removeItem('clio_onboarded')` 后刷新页面。
+
+---
+
+## 5. 控制面板详解
+
+控制面板是 Clio 的主界面，1100×700 大小的普通窗口，左侧为导航栏，右侧为内容区。
+
+**导航栏项目：**
+
+| 图标 | 页面 | 功能 |
+|------|------|------|
+| ⌂ | Home（主页） | 系统状态、快速统计、启动/停止宠物 |
+| 📊 | Activity（活动） | 事件图表、时间线、近期文件 |
+| 📌 | Memory（记忆） | 管理钉入的记忆 |
+| ⚙️ | Settings（设置） | 所有配置项 |
+
+关闭控制面板窗口不会退出程序，Clio 会缩到系统托盘继续运行。
+
+---
+
+### 5.1 主页（Home）
+
+主页分三个区域：
+
+#### 系统状态（System Health）
+
+4 张状态卡片，实时显示各组件运行状态：
+
+| 卡片 | 显示内容 | 绿色 = 正常 / 红色 = 异常 |
+|------|---------|--------------------------|
+| LLM | Ollama 连接状态 + 当前模型名 | `Connected` / `Offline` |
+| LanceDB | 向量数据库路径是否存在 | `Ready` / `Not found` |
+| SQLite | 关系数据库路径是否存在 | `Ready` / `Not found` |
+| Collectors | 各收集器运行状态 | 三个点：文件监控、窗口追踪、屏幕OCR |
+
+> 状态每 10 秒自动刷新一次。
+
+#### 快速统计（Quick Stats）
+
+3 张数字卡片：
+- **Events Today** — 今日已收集的事件数
+- **Total Events** — 数据库中的总事件数
+- **Pinned Memories** — 已手动钉入的记忆数
+
+#### 桌面宠物控制（Desktop Pet）
+
+- 显示宠物当前状态（**running** / **not running**）
+- 点击 **Launch Pet**（绿色按钮）→ 屏幕上出现 160×220 透明悬浮宠物窗口
+- 点击 **Stop Pet**（灰色按钮）→ 宠物窗口隐藏（数据继续收集）
+
+---
+
+### 5.2 活动记录（Activity）
+
+#### 日期范围筛选
+
+页面顶部有两个日期选择器（From / To），默认显示今天的数据：
+1. 选择开始日期和结束日期
+2. 点击 **Apply** 按钮加载对应时间段的数据
+
+#### 事件类型图表
+
+水平条形图，展示各事件类型的数量（如 `app_switch`、`file_open`、`screen_ocr` 等），按数量从多到少排列。
+
+#### 近期事件时间线
+
+列出最近 20 条事件，格式：
+
+```
+HH:MM   应用名称   事件内容预览（前80字符）
+```
+
+#### 近期文件
+
+列出最近 20 个被监控到的文件，显示文件名、类型和修改时间。
+
+---
+
+### 5.3 记忆管理（Memory）
+
+#### 查看已钉入记忆
+
+页面显示所有手动钉入的记忆列表，包含：
+- **Name** — 记忆名称（文件名或标签）
+- **Type** — 类型（`file` 或 `text`）
+- **Date Added** — 钉入时间
+- **删除按钮（×）** — 点击后记忆渐隐消失，并从数据库中移除
+
+空列表时显示：`Drop files or pin text to build your memory`
+
+#### 钉入文本
+
+点击右上角的 **+ Pin Text** 按钮，弹出对话框：
+1. **Label** — 为这段文本起一个名字（如"项目计划"、"会议记录"）
+2. **Content** — 粘贴要记住的内容
+3. 点击 **Pin** 保存，宠物查询时会优先引用这段内容（权重 ×1.5）
+
+#### 拖拽上传文件
+
+将文件从文件管理器直接拖到右上角的虚线框中：
+- 支持格式：`.txt`、`.md`、`.pdf`、`.docx`、`.xlsx`、`.pptx`、`.py`、`.js`、`.json` 等
+- 拖入后 Clio 自动解析文件内容、分块、向量化并存入数据库
+- 完成后显示 `Pinned 文件名` 提示
+
+---
+
+### 5.4 设置（Settings）
+
+设置页面分为 5 个区域，修改后点击底部 **Save Settings** 按钮生效。
+
+#### LLM 后端
+
+**本地模式（Local / Ollama）** ← 推荐，完全离线
+
+| 字段 | 说明 | 默认值 |
+|------|------|-------|
+| Ollama URL | Ollama 服务地址 | `http://localhost:11434` |
+| LLM Model | 对话模型（下拉菜单，自动从 Ollama 获取） | `qwen3:8b` |
+| LLM Timeout | 请求超时秒数 | `30` |
+
+**API 模式（API / OpenAI 兼容）**
+
+| 字段 | 说明 |
+|------|------|
+| Base URL | API 服务地址 |
+| API Key | 密钥（留空 = 保持现有密钥不变） |
+| Model Name | 模型名称 |
+| LLM Timeout | 请求超时秒数 |
+
+#### 嵌入模型（Embeddings）
+
+嵌入始终在本地运行，保护隐私。显示当前使用的嵌入模型（默认 `bge-m3`）。
+
+#### RAG 检索参数
+
+| 字段 | 说明 | 默认值 |
+|------|------|-------|
+| Top K Results | 每次查询返回的最大结果数 | `5` |
+| Pinned Memory Weight | 钉入记忆的权重倍数 | `1.5` |
+
+#### 文件监控
+
+| 字段 | 说明 |
+|------|------|
+| Watch Directories | 监控目录，每行一个路径 |
+| Screenpipe URL | OCR 服务地址（未安装可忽略） |
+
+#### 高级（Advanced）
+
+| 字段 | 说明 | 默认值 |
+|------|------|-------|
+| Batch Interval | 定时写入间隔（秒） | `300` |
+| Batch Size | 触发提前写入的事件数 | `50` |
+| Backend Port | 后端监听端口 | `8765` |
+
+#### 保存
+
+点击 **Save Settings**：
+- **Saved!**（绿色）— 设置已保存，3 秒后消失
+- **Restart required to apply changes**（橙色）— 修改了 LLM 模式或 Ollama 地址等关键配置，需要重启后端（`Ctrl+C` 后重新运行 `uvicorn`）才能生效
+
+---
+
+## 6. 桌面宠物详解
+
+宠物窗口是 160×220 的透明悬浮窗，常驻在屏幕上，始终置顶。
+
+### 6.1 宠物本体操作
 
 | 操作 | 效果 |
 |------|------|
 | **鼠标悬停** | 显示聊天输入框 |
 | **左键按住拖动** | 拖动宠物到屏幕任意位置 |
 | **右键单击** | 打开记忆面板（Memory Panel） |
-| **拖文件到窗口** | 将文件"钉入"记忆（Pin File） |
-
-**宠物动画状态说明：**
-
-| 状态 | 触发时机 | 颜色（无贴图时） |
-|------|---------|----------------|
-| `idle` 待机 | 默认状态 | 蓝色 |
-| `thinking` 思考 | 正在处理你的问题 | 黄色 |
-| `talking` 说话 | 正在流式输出回答 | 绿色 |
-| `happy` 高兴 | 文件钉入成功 | 橙色（播完回idle） |
-| `receive_file` 接收文件 | 拖文件悬停时 | 紫色 |
-| `drag` 拖动 | 被拖动时 | 粉色 |
-| `sleep` 睡觉 | 超过 30 分钟无操作 | 青色 |
-| `confused` 困惑 | 操作失败时 | 黄绿色（播完回idle） |
+| **拖文件到窗口** | 将文件"钉入"记忆 |
 
 ---
 
-### 4.2 聊天气泡（Chat）
+### 6.2 聊天功能
 
 **如何打开：** 将鼠标移到宠物上，输入框自动出现。
 
@@ -208,198 +395,54 @@ What did I work on this morning?
 
 - **来源标注：** 回答下方会显示信息来源（文件名或时间）
 - **流式光标：** 回答过程中显示闪烁 `▋` 表示正在生成
-- **自动消失：** 回答完成 15 秒后输入框自动隐藏（鼠标移回可再次显示）
+- **自动消失：** 回答完成 15 秒后输入框自动隐藏
 
 **错误提示说明：**
 
 | 提示信息 | 原因 |
 |---------|------|
-| "I can't reach my brain right now 🧠" | 后端未启动或 Ollama 未运行 |
+| "I can't reach my brain right now" | 后端未启动或 Ollama 未运行 |
 | "That took too long, try a shorter question" | 问题太复杂或模型响应超时（30s） |
 | "I don't have anything on that yet" | 相关记忆为空（还没有收集到该内容） |
 
 ---
 
-### 4.3 Settings 设置面板
+### 6.3 宠物动画状态
 
-**如何打开：** 点击宠物窗口右上角的 **⚙️** 按钮。
-
-设置面板分为以下几个区域：
-
----
-
-#### LLM 后端配置
-
-**本地模式（Local / Ollama）** ← 推荐，完全离线
-
-选择 `Local (Ollama)`，填写：
-
-| 字段 | 说明 | 默认值 |
-|------|------|-------|
-| Ollama URL | Ollama 服务地址 | `http://localhost:11434` |
-| LLM Model | 对话模型名称 | `qwen3:8b` |
-
-点击 **Test Connection** 按钮可以验证连接是否正常。
-- 显示 `✓ Connected` = 一切正常
-- 显示 `✗ ...` = 检查 Ollama 是否在运行
+| 状态 | 触发时机 |
+|------|---------|
+| `idle` 待机 | 默认状态 |
+| `thinking` 思考 | 正在处理问题 |
+| `talking` 说话 | 正在输出回答 |
+| `happy` 高兴 | 文件钉入成功 |
+| `receive_file` 接收文件 | 拖文件悬停时 |
+| `drag` 拖动 | 被拖动时 |
+| `sleep` 睡觉 | 超过 30 分钟无操作 |
 
 ---
 
-**API 模式** ← 使用云端或其他 OpenAI 兼容 API
+## 7. 系统托盘
 
-选择 `API`，填写：
-
-| 字段 | 说明 | 示例 |
-|------|------|-----|
-| Base URL | API 服务地址 | `https://api.openai.com/v1` |
-| API Key | 你的 API 密钥 | `sk-...` |
-| Model Name | 模型名称 | `gpt-4o` |
-
-> **注意：** 即使使用 API 模式，向量嵌入（BGE-M3）仍然在本地通过 Ollama 运行，不会上传你的文件内容。
-
----
-
-#### 嵌入模型（Embedding）
-
-嵌入模型固定使用本地 **BGE-M3**，不可更改。这保证了你的文件内容不会离开本机。
-
----
-
-#### 监控目录（Watch Directories）
-
-在文本框中填写要监控的目录，每行一个：
-
-```
-C:/Users/你的用户名/Desktop
-C:/Users/你的用户名/Documents
-C:/Users/你的用户名/Downloads
-```
-
-> 修改后需要重启后端才能生效（点击 Save，然后重启 `uvicorn`）。
-
----
-
-#### 钉入记忆（Pinned Memory）
-
-显示已手动钉入的文件和文本列表：
-- 点击 **×** 删除某条记忆
-- 拖拽文件到下方的虚线框可以快速钉入
-
----
-
-#### 保存设置
-
-点击底部的 **Save** 按钮：
-- 如果 LLM 模式发生变化，会提示 `Restart required to apply changes`，需要重启后端
-- 其他修改立即生效（无需重启）
-
----
-
-### 4.4 拖拽上传文件（DropZone）
-
-将文件"钉入"记忆后，Clio 会把文件内容索引到向量数据库，之后询问时会优先引用这些内容（权重 ×1.5）。
-
-**操作方法：**
-
-1. 打开文件管理器，找到要上传的文件
-2. 直接拖拽文件到 **Clio 窗口的任意位置**（整个窗口都是拖拽区）
-3. 拖入时窗口出现紫色边框光晕，宠物切换到 `receive_file` 状态
-4. 松开鼠标：
-   - 成功 → 宠物变 `happy`，窗口底部出现提示 `Got it! I'll remember 文件名 📎`
-   - 失败 → 宠物变 `confused`，提示 `I couldn't read that file 😕`
-
-**支持的文件格式：**
-
-| 格式 | 说明 |
-|------|------|
-| `.txt`, `.md` | 纯文本、Markdown |
-| `.pdf` | PDF 文档（通过 markitdown 提取文本） |
-| `.docx`, `.xlsx`, `.pptx` | Office 文档 |
-| `.py`, `.js`, `.ts`, `.json` | 代码文件 |
-| `.html`, `.csv`, `.yaml` | 其他结构化文本 |
-
-> 二进制文件、图片、视频等无法提取文本的格式会返回失败提示。
-
-**同时上传多个文件：**
-
-可以一次性拖入多个文件，成功后显示 `Got it! +N files`。
-
----
-
-### 4.5 记忆面板（Memory Panel）
-
-**如何打开：** 右键单击宠物。
-
-**如何关闭：** 点击面板外任意位置，或按 `Esc` 键。
-
-记忆面板分三个区域：
-
----
-
-#### 📌 Pinned（钉入的记忆）
-
-显示所有已钉入的文件和文本：
-
-- `📄` = 文件类型
-- `📝` = 文本类型
-- 显示名称和钉入日期
-- 点击 🗑 按钮删除（删除后宠物查询时不再引用该内容）
-- 空列表时显示：`Drop files on me to pin them!`
-
----
-
-#### 📅 Today（今日活动）
-
-显示今天的行为摘要：
-
-- **应用使用条形图**：前 3 个最常用的应用，宽度代表使用频率
-- **最近 5 条事件时间线**：`HH:MM  应用名 — 内容预览`
-
-例如：
-```
-14:32  Code.exe — def search_events(query_vector: list...
-14:28  chrome.exe — GitHub - anthropics/claude-code...
-14:15  explorer.exe — File opened: report.pdf
-```
-
----
-
-#### 📊 Stats（统计信息）
-
-| 指标 | 说明 |
-|------|------|
-| Total events | 数据库中的总事件数 |
-| Pinned | 已钉入的记忆数量 |
-| Collectors | 各数据收集器状态（🟢运行中 / 🔴已停止 / ⚪未启动） |
-| Buffered | 待写入数据库的事件数 |
-| Avg flush | 平均批量写入耗时（毫秒） |
-
----
-
-### 4.6 系统托盘
-
-**前提：** 使用打包后的安装版（或开发模式下点击窗口关闭按钮）。
-
-**关闭窗口不会退出程序** — Clio 会缩小到系统托盘（屏幕右下角的通知区域）继续在后台收集数据。
+关闭控制面板或宠物窗口后，Clio 缩到系统托盘（屏幕右下角通知区域）继续后台运行。
 
 **托盘图标右键菜单：**
 
 | 菜单项 | 功能 |
 |-------|------|
-| Show Pet | 重新显示宠物窗口 |
-| Hide Pet | 隐藏宠物窗口（后台继续运行） |
-| Open Memory Panel | 显示宠物并打开记忆面板 |
-| Settings | 显示宠物并打开设置面板 |
+| Open Control Panel | 显示控制面板主窗口 |
+| *(分隔线)* | |
+| Launch Pet | 显示透明宠物悬浮窗 |
+| Stop Pet | 隐藏宠物窗口（后台继续运行） |
 | *(分隔线)* | |
 | Quit | 完全退出程序 |
 
-> 要彻底关闭 Clio，必须通过托盘菜单的 **Quit** 退出，或在任务管理器中结束进程。
+> 要彻底关闭 Clio，必须通过托盘菜单的 **Quit** 退出。
 
 ---
 
-## 5. .env 配置文件详解
+## 8. .env 配置文件详解
 
-`.env` 文件位于项目根目录，所有配置项说明如下：
+`.env` 文件位于项目根目录（`backend/` 同级）。**Phase 4 起，大部分配置可直接在控制面板的 Settings 页面修改，无需手动编辑此文件。**
 
 ```env
 # ── LLM 推理 ────────────────────────────────────────
@@ -415,7 +458,7 @@ LLM_MODEL=qwen3:8b
 # 嵌入模型名称（固定，不要修改）
 EMBED_MODEL=bge-m3
 
-# LLM 请求超时秒数（读取超时；连接超时固定 10s）
+# LLM 请求超时秒数
 LLM_TIMEOUT=30
 
 # ── API 模式（LLM_MODE=api 时使用）─────────────────
@@ -430,7 +473,7 @@ SQLITE_PATH=./data/desktop_pet.db
 DATA_DIR=./data
 
 # ── 数据收集 ─────────────────────────────────────────
-# 监控的目录，逗号分隔（必须修改为你自己的路径）
+# 监控的目录，逗号分隔
 WATCH_DIRS=C:/Users/你的用户名/Desktop,C:/Users/你的用户名/Documents
 
 # screenpipe OCR 服务地址（未安装 screenpipe 可忽略）
@@ -454,17 +497,11 @@ BACKEND_PORT=8765
 
 ---
 
-## 6. 配置不同的 LLM 模式
+## 9. 配置不同的 LLM 模式
 
 ### 方案 A：本地 Ollama（默认，推荐）
 
-完全离线，适合有 GPU 的机器。
-
-```env
-LLM_MODE=local
-OLLAMA_BASE_URL=http://localhost:11434
-LLM_MODEL=qwen3:8b
-```
+完全离线，适合有 GPU 的机器。在控制面板 Settings 中选择 `Local (Ollama)` 即可。
 
 **使用其他本地模型：**
 
@@ -472,62 +509,48 @@ LLM_MODEL=qwen3:8b
 # 先用 Ollama 拉取想要的模型
 ollama pull llama3.2:8b
 
-# 然后在 .env 或 Settings 面板中修改
-LLM_MODEL=llama3.2:8b
+# 然后在控制面板 Settings → LLM Backend → LLM Model 下拉菜单中选择
 ```
 
-任何 Ollama 支持的模型都可以使用。推荐参数量在 7B~14B 之间，太小回答质量差，太大速度慢。
+任何 Ollama 支持的模型都可以使用。推荐参数量在 7B~14B 之间。
 
 ---
 
 ### 方案 B：OpenAI API
 
-使用 OpenAI 官方 API：
+在控制面板 Settings 中选择 `API (OpenAI-compatible)`，填写：
 
-```env
-LLM_MODE=api
-API_BASE_URL=https://api.openai.com/v1
-API_KEY=sk-你的密钥
-LLM_MODEL=gpt-4o-mini
-```
-
-> **注意：** 嵌入（Embedding）仍然在本地用 BGE-M3 运行。只有对话请求发送给 OpenAI。你的文件内容本身不会被发送，只有查询文本和相关的检索片段（摘要）会发给模型。
+| 字段 | 值 |
+|------|---|
+| Base URL | `https://api.openai.com/v1` |
+| API Key | `sk-你的密钥` |
+| Model Name | `gpt-4o-mini` |
 
 ---
 
 ### 方案 C：其他 OpenAI 兼容 API
 
-适用于 DeepSeek、Groq、本地 LM Studio 等：
-
 **DeepSeek（推荐，价格便宜）：**
-```env
-LLM_MODE=api
-API_BASE_URL=https://api.deepseek.com/v1
-API_KEY=你的 DeepSeek API Key
-LLM_MODEL=deepseek-chat
-```
+
+| 字段 | 值 |
+|------|---|
+| Base URL | `https://api.deepseek.com/v1` |
+| API Key | 你的 DeepSeek API Key |
+| Model Name | `deepseek-chat` |
 
 **LM Studio（本地 OpenAI 兼容服务器）：**
-```env
-LLM_MODE=api
-API_BASE_URL=http://localhost:1234/v1
-API_KEY=lm-studio
-LLM_MODEL=你在 LM Studio 中加载的模型名
-```
 
-**修改后重启后端：**
+| 字段 | 值 |
+|------|---|
+| Base URL | `http://localhost:1234/v1` |
+| API Key | `lm-studio` |
+| Model Name | 你在 LM Studio 中加载的模型名 |
 
-```bash
-# 按 Ctrl+C 停止当前后端
-# 重新启动
-uvicorn main:app --host 0.0.0.0 --port 8765 --reload
-```
-
-或者在 Settings 面板修改后点 Save，终端会提示 `Restart required`，然后手动重启。
+**保存后若提示 `Restart required`：** 按 `Ctrl+C` 停止后端，重新运行 `uvicorn main:app --host 0.0.0.0 --port 8765`。
 
 ---
 
-## 7. 添加自定义宠物贴图
+## 10. 添加自定义宠物贴图
 
 无贴图时宠物显示彩色方块（功能完全正常），添加 PNG 贴图后会自动切换为动画。
 
@@ -537,123 +560,86 @@ uvicorn main:app --host 0.0.0.0 --port 8765 --reload
 
 ```
 sprites/
-├── idle/
-│   ├── idle_000.png
-│   ├── idle_001.png
-│   ├── idle_002.png
-│   ├── idle_003.png
-│   ├── idle_004.png
-│   ├── idle_005.png
-│   ├── idle_006.png
-│   └── idle_007.png     ← 共 8 帧
-├── thinking/
-│   ├── thinking_000.png
-│   └── ...              ← 共 6 帧 (000~005)
-├── talking/             ← 共 6 帧
-├── happy/               ← 共 6 帧（播完返回 idle）
-├── receive_file/        ← 共 8 帧（播完返回 idle）
-├── drag/                ← 共 4 帧
-├── sleep/               ← 共 6 帧
-└── confused/            ← 共 6 帧（播完返回 idle）
+├── idle/           ← 8 帧 (idle_000.png ~ idle_007.png)
+├── thinking/       ← 6 帧 (thinking_000.png ~ thinking_005.png)
+├── talking/        ← 6 帧
+├── happy/          ← 6 帧（播完返回 idle）
+├── receive_file/   ← 8 帧（播完返回 idle）
+├── drag/           ← 4 帧
+└── sleep/          ← 6 帧
 ```
-
-### 各状态帧数速查
-
-| 状态 | 帧数 | 命名示例 |
-|------|------|---------|
-| idle | 8 | `idle_000.png` ~ `idle_007.png` |
-| thinking | 6 | `thinking_000.png` ~ `thinking_005.png` |
-| talking | 6 | `talking_000.png` ~ `talking_005.png` |
-| happy | 6 | `happy_000.png` ~ `happy_005.png` |
-| receive_file | 8 | `receive_file_000.png` ~ `receive_file_007.png` |
-| drag | 4 | `drag_000.png` ~ `drag_003.png` |
-| sleep | 6 | `sleep_000.png` ~ `sleep_005.png` |
-| confused | 6 | `confused_000.png` ~ `confused_005.png` |
 
 ### 图片规格
 
-- **尺寸：** 120 × 120 像素（与窗口大小一致）
-- **格式：** PNG，**支持透明背景（RGBA）**，推荐用透明背景
-- **帧命名：** 必须三位数编号（`000`、`001` ...），程序自动按顺序播放
+- **尺寸：** 120 × 120 像素
+- **格式：** PNG，支持透明背景（RGBA）
+- **帧命名：** 必须三位数编号（`000`、`001` ...）
 
 ### 只制作部分状态
 
-不需要做所有状态。只放 `idle/` 的图，其他状态会显示彩色方块，功能不受影响。优先制作：`idle` → `thinking` → `talking`，这三个状态覆盖了 90% 的使用时间。
-
-### 自动检测逻辑
-
-程序启动时会尝试加载 `/assets/sprites/idle/idle_000.png`：
-- 加载成功 → 切换到真实贴图模式（所有状态都用图片）
-- 加载失败 → 继续使用彩色方块占位模式
+不需要做所有状态。优先制作：`idle` → `thinking` → `talking`，这三个状态覆盖了 90% 的使用时间。
 
 ---
 
-## 8. 打包成安装包
-
-将 Clio 打包成一个可分发的 Windows `.exe` 安装程序：
-
-### 前提
-
-- 已完成 [第 2 节](#2-首次安装与配置) 的设置（后端 venv 已创建）
-- Node.js 和 Rust 已安装
-- Ollama 已安装（目标机器上也需要安装）
-
-### 运行打包脚本
-
-在项目根目录打开命令提示符：
+## 11. 打包成安装包
 
 ```bash
+# 在项目根目录
 python scripts/build.py
 ```
 
-脚本会依次执行：
-
-1. **Step 1** — 在后端 venv 中安装 PyInstaller
-2. **Step 2** — 将 `backend/main.py` 打包成单个 `clio-backend.exe`
-3. **Step 3** — 将 exe 复制到 Tauri 的 sidecar 目录（附加平台后缀）
-4. **Step 4** — 运行 `npm run tauri build` 编译前端 + Rust
-5. **Step 5** — 输出安装包路径
-
-### 安装包位置
+安装包输出路径：
 
 ```
 frontend/src-tauri/target/release/bundle/nsis/DesktopPet_0.1.0_x64-setup.exe
 ```
 
-### 目标机器需要安装
-
-- **Ollama**（用于运行 qwen3:8b 和 bge-m3）
-- 已通过 Ollama 拉取 `qwen3:8b` 和 `bge-m3` 模型
+目标机器需要安装 Ollama 并拉取 `qwen3:8b` 和 `bge-m3` 模型。
 
 ---
 
-## 9. 常见问题排查
+## 12. 常见问题排查
 
-### Q: 宠物窗口不出现
+### Q: 启动后只看到控制面板，宠物在哪里？
 
-- 检查 `npm run tauri dev` 是否有报错
-- 检查后端是否在运行（`http://localhost:8765/status`）
-- 等待启动轮询（前端会等待后端最多 10 秒）
+Phase 4 中宠物需要手动启动。在控制面板主页（Home）找到 **Desktop Pet** 卡片，点击绿色的 **Launch Pet** 按钮。
 
 ---
 
-### Q: 聊天显示 "I can't reach my brain right now 🧠"
+### Q: 新手引导反复出现
 
-1. 确认后端在运行：浏览器访问 `http://localhost:8765/status`，应该返回 JSON
-2. 确认 Ollama 在运行：`ollama list` 看是否有 `qwen3:8b`
+在浏览器开发者工具（F12）的 Console 中执行：
+```js
+localStorage.setItem('clio_onboarded', 'true')
+```
+然后刷新页面。
+
+---
+
+### Q: 控制面板显示 "Backend error" 或状态全红
+
+1. 确认后端在运行：访问 `http://localhost:8765/status`
+2. 确认 Ollama 在运行：`ollama list`
 3. 检查 `.env` 中的 `OLLAMA_BASE_URL` 是否正确
+
+---
+
+### Q: 聊天显示 "I can't reach my brain right now"
+
+1. 确认后端在运行：`http://localhost:8765/status`
+2. 确认 Ollama 在运行：`ollama list` 看是否有 `qwen3:8b`
+3. 检查 `.env` 中的 `OLLAMA_BASE_URL`
 
 ---
 
 ### Q: 聊天回答很慢或超时
 
-- 默认超时 30 秒，复杂问题可能触发
-- 在 `.env` 中调大 `LLM_TIMEOUT=60`
-- 如果在玩游戏，游戏检测会切换到 CPU 推理，速度会慢 3~5 倍属正常
+- 默认超时 30 秒，可在 Settings → LLM Timeout 调大（如 60）
+- 如果在玩游戏，游戏检测会切换到 CPU 推理，速度会慢 3~5 倍
 
 ---
 
-### Q: 拖拽文件没反应
+### Q: 拖拽文件到 Memory 页面没反应
 
 - 确认后端在运行
 - 确认文件格式受支持（PDF、docx、txt 等）
@@ -661,27 +647,26 @@ frontend/src-tauri/target/release/bundle/nsis/DesktopPet_0.1.0_x64-setup.exe
 
 ---
 
-### Q: 记忆面板没有数据
+### Q: 设置保存后提示 "Restart required"
 
-- 数据收集需要时间，刚启动时数据为空属正常
-- 确认 `.env` 中的 `WATCH_DIRS` 目录存在
-- 使用电脑一段时间后（打开文件、切换窗口），数据会逐渐积累
+某些设置（如 LLM 模式、Ollama 地址、端口号）在后端启动时加载，修改后需要重启后端：
+
+```bash
+# 在后端终端按 Ctrl+C，然后重新运行：
+uvicorn main:app --host 0.0.0.0 --port 8765 --reload
+```
 
 ---
 
-### Q: FileWatcher 提示 "watch dir does not exist, skipping"
+### Q: Activity 页面图表没有数据
 
-- `.env` 中的 `WATCH_DIRS` 路径不存在
-- 修改为真实存在的目录，使用正斜杠 `/`，例如：
-  ```env
-  WATCH_DIRS=C:/Users/张三/Desktop,C:/Users/张三/Documents
-  ```
+- 数据收集需要时间，刚启动时属正常
+- 确认 Settings 中的 Watch Directories 目录存在
+- 使用电脑一段时间后数据会逐渐积累
 
 ---
 
 ### Q: 如何重置所有数据
-
-删除 `data/` 目录，然后重新初始化数据库：
 
 ```bash
 # 删除数据目录
@@ -697,23 +682,35 @@ python storage/init_db.py
 
 ---
 
-### Q: `uvicorn` 启动报错 `No module named 'lancedb'`
-
-虚拟环境没有激活，或者依赖没装完：
+### Q: 如何手动测试 API
 
 ```bash
-cd backend
-venv\Scripts\activate
-pip install -r requirements.txt  # 如果有 requirements.txt
-# 或者手动安装
-pip install fastapi uvicorn lancedb watchdog markitdown pywin32 psutil python-dotenv pyarrow
+# 健康检查
+curl http://localhost:8765/status
+
+# 查看当前设置
+curl http://localhost:8765/settings
+
+# 查看今日活动
+curl http://localhost:8765/events/today
+
+# 查看已钉入记忆
+curl http://localhost:8765/memory/pinned
+
+# 获取可用 Ollama 模型列表
+curl http://localhost:8765/ollama/models
+
+# 发送聊天（非流式）
+curl -X POST http://localhost:8765/chat \
+  -H "Content-Type: application/json" \
+  -d "{\"query\": \"今天我做了什么\", \"stream\": false}"
 ```
 
 ---
 
 ### Q: 查看后端实时日志
 
-后端运行时，终端会持续输出日志。关键信息示例：
+后端运行时，终端会持续输出日志：
 
 ```
 # 正常收集数据
@@ -723,31 +720,6 @@ INFO: WindowTracker: app_switch — Code.exe
 INFO: EventBuffer: flushing 12 events
 INFO: EventBuffer: persisted 12 events
 
-# 游戏检测（有游戏运行时）
-INFO: Game detected — switching to CPU inference
-
 # 查询处理
 INFO: Retriever: time_range=None, query_vec_dim=1024
-```
-
----
-
-### Q: 如何手动测试 API
-
-可以用浏览器或 curl 直接调用 API：
-
-```bash
-# 健康检查
-curl http://localhost:8765/status
-
-# 查看今日活动
-curl http://localhost:8765/events/today
-
-# 查看已钉入记忆
-curl http://localhost:8765/memory/pinned
-
-# 发送聊天（非流式）
-curl -X POST http://localhost:8765/chat \
-  -H "Content-Type: application/json" \
-  -d "{\"query\": \"今天我做了什么\", \"stream\": false}"
 ```
