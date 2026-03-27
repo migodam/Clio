@@ -23,7 +23,10 @@ def _build_summary(events: list[dict], date_label: str) -> dict:
         if app:
             app_counter[app] += 1
 
-    top_apps = [app for app, _ in app_counter.most_common(5)]
+    top_apps = [
+        {"app_name": app, "count": count}
+        for app, count in app_counter.most_common(5)
+    ]
 
     return {
         "date": date_label,

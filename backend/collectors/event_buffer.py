@@ -1,5 +1,5 @@
 """
-EventBuffer — in-memory event queue with deduplication and batch flushing.
+EventBuffer — in-memory event queue with short-window deduplication and batch flushing.
 
 Collectors call add() synchronously. A background asyncio task flushes the
 queue every EMBED_BATCH_INTERVAL seconds (or when size hits EMBED_BATCH_SIZE).
@@ -20,15 +20,15 @@ from storage.sqlite_store import log_event
 
 logger = logging.getLogger(__name__)
 
-DEDUP_WINDOW_SECONDS = 60.0
+DEDUP_WINDOW_SECONDS = 5.0
 
 
 class EventBuffer:
     def __init__(self, cfg: Settings = None):
         self._cfg = cfg or _default_settings
         self._queue: list[dict] = []
-        # content string → last_seen Unix timestamp
-        self._dedup_cache: dict[str, float] = {}
+        # (source, app_name, window_title, content) → last_seen Unix timestamp
+        self._dedup_cache: dict[tuple[str, str, str, str], float] = {}
         self._lock = asyncio.Lock()
         self._task: asyncio.Task | None = None
         self._last_flush: str | None = None        # ISO timestamp of last flush
@@ -41,19 +41,25 @@ class EventBuffer:
         Add an event to the buffer.
 
         Synchronous — safe to call from any context (collectors, API routes).
-        Silently drops duplicates within DEDUP_WINDOW_SECONDS.
+        Silently drops near-immediate duplicates within DEDUP_WINDOW_SECONDS.
 
         Args:
             event: Dict with at least {"content": str}. Other keys vary by source.
         """
         content = event.get("content", "")
+        dedup_key = (
+            str(event.get("source", "")),
+            str(event.get("app_name", "")),
+            str(event.get("window_title", "")),
+            content,
+        )
         now = time.time()
 
-        last_seen = self._dedup_cache.get(content)
+        last_seen = self._dedup_cache.get(dedup_key)
         if last_seen is not None and (now - last_seen) < DEDUP_WINDOW_SECONDS:
             return
 
-        self._dedup_cache[content] = now
+        self._dedup_cache[dedup_key] = now
         self._queue.append(event)
 
         # Prune stale dedup cache entries to prevent unbounded growth
@@ -69,8 +75,7 @@ class EventBuffer:
         Flush all queued events.
 
         Thread-safe via asyncio.Lock. Called by the background task or manually.
-        Phase 0: logs events only.
-        Phase 1 TODO: embed and persist to LanceDB + SQLite.
+        Embeds queued events and persists them to LanceDB + SQLite.
         """
         async with self._lock:
             if not self._queue:

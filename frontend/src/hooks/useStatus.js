@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { API_BASE } from '../constants'
+import { fetchJson } from '../control/backendFetch'
 
 export function useStatus(intervalMs = 10000) {
   const [data, setData] = useState(null)
@@ -8,12 +9,12 @@ export function useStatus(intervalMs = 10000) {
 
   const refetch = useCallback(async () => {
     try {
-      const r = await fetch(`${API_BASE}/status`)
-      if (!r.ok) throw new Error('HTTP ' + r.status)
-      setData(await r.json())
+      const payload = await fetchJson(`${API_BASE}/status`, 'Status request failed', { timeoutMs: 2500 })
+      setData(payload)
       setError(null)
     } catch (e) {
-      setError(e.message)
+      setData(null)
+      setError(e.message || String(e))
     } finally {
       setLoading(false)
     }

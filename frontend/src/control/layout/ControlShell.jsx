@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
+import DebugPanel from '../components/DebugPanel'
 
 export default function ControlShell() {
   return (
@@ -7,6 +8,7 @@ export default function ControlShell() {
       <Sidebar />
       <main style={{ flex: 1, padding: 32, overflowY: 'auto' }}>
         <Outlet />
+        <DebugPanel />
       </main>
     </div>
   )

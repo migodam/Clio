@@ -42,7 +42,7 @@ export default function ActivityPage() {
 
   function formatTime(ts) {
     if (!ts) return ''
-    const d = new Date(ts)
+    const d = new Date(ts * 1000)
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   }
 
@@ -84,7 +84,7 @@ export default function ActivityPage() {
                 <span style={{ color: '#999', flexShrink: 0, width: 45 }}>{formatTime(ev.timestamp)}</span>
                 <span style={{ color: '#666', flexShrink: 0, width: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.app_name || ''}</span>
                 <span style={{ color: '#333', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {(ev.content || ev.raw_text || '').slice(0, 80)}
+                  {(ev.raw_content || ev.content || '').slice(0, 80)}
                 </span>
               </div>
             ))}

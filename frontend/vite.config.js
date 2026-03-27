@@ -6,4 +6,9 @@ export default defineConfig({
   server: { port: 1420, strictPort: true },
   clearScreen: false,
   envPrefix: ['VITE_', 'TAURI_'],
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: './src/test/setup.js',
+  },
 })

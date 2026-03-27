@@ -48,13 +48,21 @@ function DropZone({ children }) {
 
     for (const file of files) {
       try {
-        // Tauri exposes file.path for local files
-        const filePath = file.path || file.name
-        const resp = await fetch(`${API_BASE}/pin_file`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ file_path: filePath }),
-        })
+        let resp
+        if (file.path) {
+          resp = await fetch(`${API_BASE}/pin_file`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ file_path: file.path }),
+          })
+        } else {
+          const formData = new FormData()
+          formData.append('file', file)
+          resp = await fetch(`${API_BASE}/pin_file`, {
+            method: 'POST',
+            body: formData,
+          })
+        }
         if (resp.ok) {
           successCount++
         } else {

@@ -117,7 +117,7 @@ export default function MemoryPage() {
                   </td>
                   <td style={{ padding: '10px 12px', color: '#666' }}>{mem.source_type || mem.type || '\u2014'}</td>
                   <td style={{ padding: '10px 12px', color: '#999' }}>
-                    {mem.created_at ? new Date(mem.created_at).toLocaleDateString() : '\u2014'}
+                    {mem.created_at ? new Date(mem.created_at * 1000).toLocaleDateString() : '\u2014'}
                   </td>
                   <td style={{ padding: '10px 12px' }}>
                     <button

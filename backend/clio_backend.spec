@@ -1,13 +1,19 @@
 # clio_backend.spec — PyInstaller spec for the Clio backend
 # Run from project root: venv\Scripts\pyinstaller backend\clio_backend.spec
 
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
+
 block_cipher = None
+
+numpy_hiddenimports = collect_submodules('numpy')
+numpy_binaries = collect_dynamic_libs('numpy')
+magika_datas = collect_data_files('magika')
 
 a = Analysis(
     ['server.py'],
     pathex=['.'],
-    binaries=[],
-    datas=[],
+    binaries=numpy_binaries,
+    datas=magika_datas,
     hiddenimports=[
         # uvicorn dynamic loader modules
         'uvicorn.logging',
@@ -33,14 +39,19 @@ a = Analysis(
         # parsers / http
         'markitdown',
         'httpx', 'httpx._transports.default',
+        'requests',
+        'dateutil',
+        'dateutil.parser',
+        'python_multipart',
         'openai',
+        'numpy',
         # stdlib extras uvicorn needs
         'email.mime.text', 'email.mime.multipart',
-    ],
+    ] + numpy_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['tkinter', 'matplotlib', 'numpy', 'scipy'],
+    excludes=['tkinter', 'matplotlib', 'scipy'],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

@@ -1,5 +1,5 @@
 {
-  "productName": "DesktopPet",
+  "productName": "Clio",
   "version": "0.1.0",
   "identifier": "com.clio.desktoppet",
   "build": {
@@ -13,7 +13,7 @@
       {
         "label": "control",
         "title": "Clio",
-        "url": "/control",
+        "url": "/#/control",
         "width": 1100,
         "height": 700,
         "minWidth": 900,
@@ -32,7 +32,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": [],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
     "externalBin": ["binaries/clio-backend"]
   }
 }

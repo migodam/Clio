@@ -30,6 +30,7 @@ async def chat(req: ChatRequest):
                     yield f"data: {json.dumps({'chunk': chunk})}\n\n"
             except Exception as exc:
                 yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+            yield f"data: {json.dumps({'done': True, 'sources': sources})}\n\n"
             yield "data: [DONE]\n\n"
 
         return StreamingResponse(event_stream(), media_type="text/event-stream")

@@ -22,7 +22,7 @@ def test_add_event(buffer):
 
 
 def test_dedup_within_window(buffer):
-    """Duplicate content within 60s is dropped."""
+    """Duplicate content within the short dedup window is dropped."""
     buffer.add({"content": "same content", "source": "ocr"})
     buffer.add({"content": "same content", "source": "ocr"})
     assert buffer.size == 1
@@ -39,8 +39,14 @@ def test_dedup_after_window_expired(buffer):
     """Same content is accepted again after dedup window expires."""
     buffer.add({"content": "old content", "source": "ocr"})
     # Force expire by manipulating cache
-    buffer._dedup_cache["old content"] = time.time() - 120
+    buffer._dedup_cache[("ocr", "", "", "old content")] = time.time() - 120
     buffer.add({"content": "old content", "source": "ocr"})
+    assert buffer.size == 2
+
+
+def test_dedup_allows_same_content_from_different_sources(buffer):
+    buffer.add({"content": "same content", "source": "ocr"})
+    buffer.add({"content": "same content", "source": "app_switch"})
     assert buffer.size == 2
 
 

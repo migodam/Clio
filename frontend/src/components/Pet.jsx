@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { SPRITE_CONFIG } from '../sprites'
 import { usePetState } from '../context/PetStateContext'
 
-function Pet({ onHover, onContextMenu }) {
+function Pet({ onHover, onClick, onContextMenu }) {
   const { petState, resetSleepTimer, onAnimationComplete } = usePetState()
   const [frame, setFrame] = useState(0)
   const [usePlaceholder, setUsePlaceholder] = useState(true)
@@ -38,35 +38,36 @@ function Pet({ onHover, onContextMenu }) {
 
   const config = SPRITE_CONFIG[petState] || SPRITE_CONFIG.idle
 
-  const handleMouseDown = async (e) => {
-    if (e.button !== 0) return
-    resetSleepTimer()
-    try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window')
-      await getCurrentWindow().startDragging()
-    } catch {
-      // not in Tauri env
-    }
-  }
-
   const handleContextMenu = (e) => {
     e.preventDefault()
+    e.stopPropagation()
     resetSleepTimer()
     if (onContextMenu) onContextMenu(e)
+  }
+
+  const handleClick = (e) => {
+    e.stopPropagation()
+    resetSleepTimer()
+    if (onClick) onClick(e)
   }
 
   if (usePlaceholder) {
     return (
       <div
         style={{
-          width: 120, height: 120,
-          backgroundColor: config.placeholder,
+          width: 120,
+          height: 120,
+          background: `radial-gradient(circle at 30% 30%, #fff 0%, ${config.placeholder} 65%)`,
+          border: '2px solid rgba(255,255,255,0.75)',
           display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center',
-          borderRadius: 12, userSelect: 'none', cursor: 'grab',
+          borderRadius: 999,
+          boxShadow: '0 10px 24px rgba(0,0,0,0.18)',
+          userSelect: 'none',
+          cursor: 'pointer',
         }}
-        onMouseDown={handleMouseDown}
         onMouseEnter={() => { resetSleepTimer(); if (onHover) onHover() }}
+        onClick={handleClick}
         onContextMenu={handleContextMenu}
       >
         <span style={{ fontSize: 11, fontWeight: 'bold' }}>{petState}</span>
@@ -78,11 +79,11 @@ function Pet({ onHover, onContextMenu }) {
   return (
     <img
       src={`/assets/sprites/${petState}/${petState}_${String(frame).padStart(3, '0')}.png`}
-      style={{ width: 120, height: 120, userSelect: 'none', cursor: 'grab' }}
+      style={{ width: 120, height: 120, userSelect: 'none', cursor: 'pointer', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,0.2))' }}
       alt={petState}
       draggable={false}
-      onMouseDown={handleMouseDown}
       onMouseEnter={() => { resetSleepTimer(); if (onHover) onHover() }}
+      onClick={handleClick}
       onContextMenu={handleContextMenu}
     />
   )

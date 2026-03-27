@@ -7,8 +7,11 @@ export default function RecentFiles() {
 
   useEffect(() => {
     fetch(`${API_BASE}/files/recent?limit=20`)
-      .then(r => r.json())
-      .then(data => { setFiles(Array.isArray(data) ? data : data.files ?? []); setLoading(false) })
+      .then((r) => r.json())
+      .then((data) => {
+        setFiles(Array.isArray(data) ? data : data.files ?? [])
+        setLoading(false)
+      })
       .catch(() => setLoading(false))
   }, [])
 
@@ -17,14 +20,14 @@ export default function RecentFiles() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {files.map((f, i) => (
-        <div key={f.id ?? i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
+      {files.map((file, index) => (
+        <div key={file.id ?? index} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
           <span style={{ fontSize: 13, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {f.filename || f.name || 'Unknown'}
+            {file.file_name || file.name || 'Unknown'}
           </span>
-          <span style={{ fontSize: 11, color: '#999', flexShrink: 0 }}>{f.file_type || f.type || ''}</span>
+          <span style={{ fontSize: 11, color: '#999', flexShrink: 0 }}>{file.file_type || file.type || ''}</span>
           <span style={{ fontSize: 11, color: '#bbb', flexShrink: 0 }}>
-            {f.modified_at ? new Date(f.modified_at).toLocaleDateString() : ''}
+            {file.modified_at ? new Date(file.modified_at * 1000).toLocaleDateString() : ''}
           </span>
         </div>
       ))}

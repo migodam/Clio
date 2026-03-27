@@ -1,21 +1,25 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { API_BASE } from '../constants'
 
-function fmt(isoOrDate) {
-  if (!isoOrDate) return '—'
-  const d = new Date(isoOrDate.includes('T') ? isoOrDate : isoOrDate * 1000)
-  return d.toLocaleDateString()
+function fmt(isoOrSeconds) {
+  if (!isoOrSeconds) return '--'
+  const value =
+    typeof isoOrSeconds === 'string' && isoOrSeconds.includes('T')
+      ? isoOrSeconds
+      : isoOrSeconds * 1000
+  return new Date(value).toLocaleDateString()
 }
 
-function fmtTime(ts) {
-  const d = new Date(ts * 1000)
-  return d.toTimeString().slice(0, 5)  // HH:MM
+function fmtTime(seconds) {
+  if (!seconds) return '--'
+  return new Date(seconds * 1000).toTimeString().slice(0, 5)
 }
 
 function collectorDot(status) {
-  if (status === 'running') return '🟢'
-  if (status === 'stopped') return '🔴'
-  return '⚪'
+  if (status === 'running') return 'green'
+  if (status === 'disabled') return 'gray'
+  if (status === 'unavailable') return 'orange'
+  return 'red'
 }
 
 export default function MemoryPanel({ show, onClose }) {
@@ -23,27 +27,23 @@ export default function MemoryPanel({ show, onClose }) {
   const [todayData, setTodayData] = useState(null)
   const [statusData, setStatusData] = useState(null)
   const [fadingIds, setFadingIds] = useState(new Set())
-  const [isLoading, setIsLoading] = useState(false)
   const [fetchError, setFetchError] = useState(false)
   const panelRef = useRef(null)
   const deleteTimerRef = useRef(null)
 
   const fetchAll = useCallback(async () => {
-    setIsLoading(true)
     setFetchError(false)
     try {
-      const [p, t, s] = await Promise.all([
-        fetch(`${API_BASE}/memory/pinned`).then(r => r.json()),
-        fetch(`${API_BASE}/events/today`).then(r => r.json()),
-        fetch(`${API_BASE}/status`).then(r => r.json()),
+      const [pinnedResp, todayResp, statusResp] = await Promise.all([
+        fetch(`${API_BASE}/memory/pinned`).then((r) => r.json()),
+        fetch(`${API_BASE}/events/today`).then((r) => r.json()),
+        fetch(`${API_BASE}/status`).then((r) => r.json()),
       ])
-      setPinned(p)
-      setTodayData(t)
-      setStatusData(s)
+      setPinned(pinnedResp.items || [])
+      setTodayData(todayResp)
+      setStatusData(statusResp)
     } catch {
       setFetchError(true)
-    } finally {
-      setIsLoading(false)
     }
   }, [])
 
@@ -52,102 +52,117 @@ export default function MemoryPanel({ show, onClose }) {
     fetchAll()
   }, [show, fetchAll])
 
+  useEffect(() => () => {
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (!show) return
+    const handleMouseDown = (event) => {
+      if (panelRef.current && !panelRef.current.contains(event.target)) onClose()
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    return () => document.removeEventListener('mousedown', handleMouseDown)
+  }, [show, onClose])
+
+  useEffect(() => {
+    if (!show) return
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [show, onClose])
+
   async function deleteMemory(id) {
-    setFadingIds(prev => new Set([...prev, id]))
+    setFadingIds((prev) => new Set([...prev, id]))
     try {
       const resp = await fetch(`${API_BASE}/memory/${id}`, { method: 'DELETE' })
       if (resp.ok) {
         deleteTimerRef.current = setTimeout(() => {
-          setPinned(prev => prev.filter(m => m.id !== id))
-          setFadingIds(prev => { const s = new Set(prev); s.delete(id); return s })
+          setPinned((prev) => prev.filter((item) => item.id !== id))
+          setFadingIds((prev) => {
+            const next = new Set(prev)
+            next.delete(id)
+            return next
+          })
         }, 300)
       } else {
-        // Restore opacity on failure
-        setFadingIds(prev => { const s = new Set(prev); s.delete(id); return s })
+        setFadingIds((prev) => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
       }
     } catch {
-      setFadingIds(prev => { const s = new Set(prev); s.delete(id); return s })
+      setFadingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
     }
   }
-
-  useEffect(() => {
-    return () => { if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current) }
-  }, [])
-
-  // Close on click-outside
-  useEffect(() => {
-    if (!show) return
-    const handler = (e) => {
-      if (panelRef.current && !panelRef.current.contains(e.target)) onClose()
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [show, onClose])
-
-  // Close on Escape
-  useEffect(() => {
-    if (!show) return
-    const handler = (e) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [show, onClose])
 
   if (!show) return null
 
-  const panelStyle = {
-    position: 'fixed',
-    right: 8, top: 8,
-    width: 280,
-    maxHeight: '90vh',
-    overflowY: 'auto',
-    background: 'rgba(255,255,255,0.97)',
-    borderRadius: 8,
-    padding: 10,
-    fontSize: 11,
-    zIndex: 50,
-    boxSizing: 'border-box',
-    boxShadow: '0 2px 12px rgba(0,0,0,0.15)',
-  }
-
-  // Today's activity bars
   const topApps = todayData?.top_apps?.slice(0, 3) || []
   const maxCount = topApps[0]?.count || 1
-
-  // Last 5 events
-  const recentEvents = todayData?.events?.slice(-5).reverse() || []
+  const recentEvents = todayData?.events?.slice(0, 5) || []
 
   return (
-    <div ref={panelRef} style={panelStyle}>
-      {/* Header */}
+    <div
+      ref={panelRef}
+      style={{
+        position: 'fixed',
+        right: 8,
+        top: 8,
+        width: 300,
+        maxHeight: '90vh',
+        overflowY: 'auto',
+        background: 'rgba(255,255,255,0.97)',
+        borderRadius: 8,
+        padding: 10,
+        fontSize: 11,
+        zIndex: 50,
+        boxSizing: 'border-box',
+        boxShadow: '0 2px 12px rgba(0,0,0,0.15)',
+      }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <strong>🧠 Memory</strong>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}>×</button>
+        <strong>Memory</strong>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14 }}>
+          x
+        </button>
       </div>
 
-      {/* Section 1: Pinned */}
       <div style={{ marginBottom: 10 }}>
-        <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#555' }}>📌 Pinned</div>
+        <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#555' }}>Pinned</div>
         {pinned.length === 0 ? (
-          <div style={{ color: '#aaa', fontSize: 10 }}>Drop files on me to pin them!</div>
+          <div style={{ color: '#aaa', fontSize: 10 }}>Drop files on the pet to pin them.</div>
         ) : (
-          pinned.map(mem => (
+          pinned.map((mem) => (
             <div
               key={mem.id}
               style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                marginBottom: 3, padding: '2px 0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 3,
+                padding: '2px 0',
                 opacity: fadingIds.has(mem.id) ? 0 : 1,
                 transition: 'opacity 0.3s',
               }}
             >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>
-                {mem.source_type === 'file' ? '📄' : '📝'} {mem.display_name}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 190 }}>
+                {mem.source_type === 'file' ? '[file]' : '[text]'} {mem.display_name}
               </span>
               <span style={{ color: '#aaa', fontSize: 9, marginRight: 4 }}>{fmt(mem.created_at)}</span>
               <button
                 onClick={() => deleteMemory(mem.id)}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c00', padding: '0 2px' }}
-              >🗑</button>
+              >
+                x
+              </button>
             </div>
           ))
         )}
@@ -155,24 +170,25 @@ export default function MemoryPanel({ show, onClose }) {
 
       <hr style={{ border: 'none', borderTop: '1px solid #eee', margin: '6px 0' }} />
 
-      {/* Section 2: Today's Activity */}
       <div style={{ marginBottom: 10 }}>
-        <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#555' }}>📅 Today</div>
+        <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#555' }}>Today</div>
         {topApps.length > 0 && (
           <div style={{ marginBottom: 6 }}>
-            {topApps.map((app, i) => (
-              <div key={i} style={{ marginBottom: 3 }}>
+            {topApps.map((app, index) => (
+              <div key={`${app.app_name}-${index}`} style={{ marginBottom: 3 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
-                  <span>{app.app_name || app.name}</span>
+                  <span>{app.app_name}</span>
                   <span style={{ color: '#888' }}>{app.count}</span>
                 </div>
                 <div style={{ background: '#eee', height: 4, borderRadius: 2 }}>
-                  <div style={{
-                    background: '#7EB8F7',
-                    height: '100%',
-                    borderRadius: 2,
-                    width: `${(app.count / maxCount) * 100}%`,
-                  }} />
+                  <div
+                    style={{
+                      background: '#7EB8F7',
+                      height: '100%',
+                      borderRadius: 2,
+                      width: `${(app.count / maxCount) * 100}%`,
+                    }}
+                  />
                 </div>
               </div>
             ))}
@@ -180,11 +196,11 @@ export default function MemoryPanel({ show, onClose }) {
         )}
         {recentEvents.length > 0 && (
           <div>
-            {recentEvents.map((ev, i) => (
-              <div key={i} style={{ display: 'flex', gap: 4, fontSize: 10, color: '#555', marginBottom: 2 }}>
+            {recentEvents.map((ev, index) => (
+              <div key={ev.id || index} style={{ display: 'flex', gap: 4, fontSize: 10, color: '#555', marginBottom: 2 }}>
                 <span style={{ color: '#888', flexShrink: 0 }}>{fmtTime(ev.timestamp)}</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {ev.app_name} — {(ev.raw_content || ev.content || '').slice(0, 40)}
+                  {ev.app_name || 'app'} - {(ev.raw_content || ev.content || '').slice(0, 40)}
                 </span>
               </div>
             ))}
@@ -195,14 +211,13 @@ export default function MemoryPanel({ show, onClose }) {
 
       <hr style={{ border: 'none', borderTop: '1px solid #eee', margin: '6px 0' }} />
 
-      {/* Section 3: Quick Stats */}
       <div>
-        <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#555' }}>📊 Stats</div>
+        <div style={{ fontWeight: 'bold', marginBottom: 4, color: '#555' }}>Stats</div>
         {fetchError ? (
           <div style={{ color: '#c00', fontSize: 10 }}>Could not reach backend</div>
         ) : statusData ? (
           <div style={{ color: '#555' }}>
-            <div>Total events: {statusData.events_total ?? '—'}</div>
+            <div>Total events: {statusData.events_total ?? '--'}</div>
             <div>Pinned: {pinned.length}</div>
             {statusData.queue && (
               <div>
@@ -214,7 +229,7 @@ export default function MemoryPanel({ show, onClose }) {
                 <div>Collectors:</div>
                 {Object.entries(statusData.collectors).map(([name, status]) => (
                   <div key={name} style={{ paddingLeft: 8 }}>
-                    {collectorDot(status)} {name.replace(/_/g, ' ')}
+                    <span style={{ color: collectorDot(status) }}>●</span> {name.replace(/_/g, ' ')}
                   </div>
                 ))}
               </div>

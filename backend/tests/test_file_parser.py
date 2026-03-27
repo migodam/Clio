@@ -1,6 +1,7 @@
 """Tests for processors/file_parser.py"""
 import pytest
 
+import processors.file_parser as fp
 from processors.file_parser import extract_text, parse_file, get_file_summary
 
 
@@ -66,6 +67,22 @@ def test_unknown_extension_returns_empty(tmp_path):
     # Should not raise; returns "" for unsupported/unreadable types
     result = extract_text(str(f))
     assert isinstance(result, str)
+
+
+def test_markitdown_init_failure_does_not_crash(tmp_path, monkeypatch):
+    f = tmp_path / "broken.pdf"
+    f.write_bytes(b"%PDF-1.4")
+
+    class BrokenMarkItDown:
+        def __init__(self):
+            raise RuntimeError("missing magika model")
+
+    monkeypatch.setattr(fp, "MarkItDown", BrokenMarkItDown, raising=False)
+    monkeypatch.setattr(fp, "_MARKITDOWN_AVAILABLE", True)
+    monkeypatch.setattr(fp, "_md", None)
+    monkeypatch.setattr(fp, "_md_init_attempted", False)
+
+    assert extract_text(str(f)) == ""
 
 
 # ---------------------------------------------------------------------------
